@@ -291,3 +291,119 @@ export function RollMatrix({ cols, rows, badAt = 20 }) {
     </div>
   );
 }
+
+/* ---------- Slicer (Excel-style filter buttons) ---------- */
+
+// selected: Set of items. Clicking when everything is selected keeps only that item;
+// otherwise it toggles. The clear button selects everything again.
+export function Slicer({ title, items, selected, onChange }) {
+  const all = selected.size === items.length;
+  const click = (item) => {
+    let next;
+    if (all) next = new Set([item]);
+    else {
+      next = new Set(selected);
+      if (next.has(item)) next.delete(item);
+      else next.add(item);
+      if (next.size === 0) next = new Set(items);
+    }
+    onChange(next);
+  };
+  return (
+    <div className="slicer">
+      <div className="slicer-head">
+        <span>{title}</span>
+        <button className="slicer-clear" title="Clear filter" disabled={all} onClick={() => onChange(new Set(items))}>
+          Clear
+        </button>
+      </div>
+      <div className="slicer-items">
+        {items.map((it) => (
+          <button
+            key={it}
+            className={'slicer-item' + (selected.has(it) ? ' slicer-on' : '')}
+            aria-pressed={selected.has(it)}
+            onClick={() => click(it)}
+          >
+            {it}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Line chart with a label on every point ---------- */
+
+export function LineTrend({ points, format = (v) => v, height = 200, color = COLORS.red, showExtremes = true }) {
+  const W = 640;
+  const pad = { l: 40, r: 40, t: 26, b: 26 };
+  const vals = points.map((p) => p.value);
+  const max = Math.max(...vals) || 1;
+  const min = Math.min(...vals);
+  const lo = Math.max(0, min - (max - min) * 0.6);
+  const x = (i) => pad.l + (i * (W - pad.l - pad.r)) / Math.max(1, points.length - 1);
+  const y = (v) => pad.t + ((max - v) * (height - pad.t - pad.b)) / (max - lo || 1);
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i)},${y(p.value)}`).join(' ');
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${height}`} className="vbars-svg" role="img" aria-label="Line chart">
+        <path d={d} fill="none" stroke={color} strokeWidth="2.5" />
+        {points.map((p, i) => (
+          <g key={p.label}>
+            <circle cx={x(i)} cy={y(p.value)} r="4.5" fill={color} />
+            <text x={x(i)} y={y(p.value) - 10} textAnchor="middle" className="vbar-text line-value">{format(p.value)}</text>
+            <text x={x(i)} y={height - 6} textAnchor="middle" className="vbar-text">{p.label}</text>
+          </g>
+        ))}
+      </svg>
+      {showExtremes && <Extremes items={points} format={format} />}
+    </div>
+  );
+}
+
+/* ---------- Donut chart with % labels ---------- */
+
+export function DonutChart({ items, colors, showExtremes = true }) {
+  const total = items.reduce((s, i) => s + i.value, 0);
+  const r = 70;
+  const c = 2 * Math.PI * r;
+  let acc = 0;
+  return (
+    <div className="donut-chart">
+      {total === 0 ? (
+        <p className="panel-sub">No ER in the current selection.</p>
+      ) : (
+        <svg viewBox="0 0 220 220" className="donut-svg" role="img" aria-label="Donut chart">
+          {items.map((it, idx) => {
+            const len = (it.value / total) * c;
+            const mid = ((acc + len / 2) / c) * 2 * Math.PI - Math.PI / 2;
+            const seg = (
+              <g key={it.label}>
+                <circle
+                  cx="110" cy="110" r={r} fill="none" stroke={colors[idx % colors.length]} strokeWidth="38"
+                  strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-acc} transform="rotate(-90 110 110)"
+                >
+                  <title>{`${it.label}: ${it.value}`}</title>
+                </circle>
+                {it.value / total >= 0.04 && (
+                  <text x={110 + r * Math.cos(mid)} y={114 + r * Math.sin(mid)} textAnchor="middle" className="donut-pct">
+                    {Math.round((it.value / total) * 100)}%
+                  </text>
+                )}
+              </g>
+            );
+            acc += len;
+            return seg;
+          })}
+        </svg>
+      )}
+      <ul className="legend chart-legend">
+        {items.map((it, idx) => (
+          <li key={it.label}><span className="swatch" style={{ background: colors[idx % colors.length] }} />{it.label}</li>
+        ))}
+      </ul>
+      {showExtremes && total > 0 && <Extremes items={items} format={(v) => `${v} ER`} />}
+    </div>
+  );
+}

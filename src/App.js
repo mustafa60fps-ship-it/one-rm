@@ -2,11 +2,12 @@ import { useState } from 'react';
 import './App.css';
 import { KprAudit, KprCollection, PersonalLoanAudit, KPR_TABS } from './auditPages';
 import { PageTabs } from './auditComponents';
+import { ErDashboard } from './erPage';
 import {
-  Page, FilterChips, KpiRow, Panel, HBars, LineChart, Donut, ActionList, Icon, COLORS,
+  Page, FilterChips, KpiRow, Panel, HBars, Donut, ActionList, Icon, COLORS,
 } from './components';
 import {
-  modules, caPlatform, rmAnalytics, rmAreas, rmRegionList, regions, regional, products, mortgage,
+  modules, rmAnalytics, rmAreas, rmRegionList, regions, regional, products, mortgage,
 } from './data';
 
 /* Screen 1: Main menu */
@@ -35,36 +36,7 @@ function MainMenu({ go }) {
   );
 }
 
-/* Screen 2: CA Platform executive view */
-function CaPlatform({ go }) {
-  return (
-    <Page
-      title="CA Platform | Executive portfolio view"
-      subtitle="As of Oct 2026 • All regions • Consumer and SME"
-      backLabel="Back to main menu"
-      onBack={() => go('menu')}
-    >
-      <FilterChips items={caPlatform.filters} />
-      <KpiRow items={caPlatform.kpis} />
-      <div className="grid-2-1">
-        <Panel title="Portfolio trend" subtitle="Outstanding balance | last 12 months | Rp T">
-          <LineChart points={caPlatform.trend} />
-        </Panel>
-        <Panel title="Priority alerts" subtitle="Top exceptions requiring attention">
-          <ul className="alerts">
-            {caPlatform.alerts.map((a) => (
-              <li key={a.label}>
-                <span>{a.label}</span>
-                <span className="alert-count">{a.count}</span>
-                <span className={'badge badge-' + a.level.toLowerCase()}>{a.level}</span>
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      </div>
-    </Page>
-  );
-}
+/* Screen 2: CA Platform is the ER dashboard (src/erPage.js) */
 
 /* Screen 3: One RM Analytics */
 
@@ -354,7 +326,7 @@ function Mortgage({ go, region }) {
 
 const SCREENS = {
   menu: MainMenu,
-  ca: CaPlatform,
+  ca: ErDashboard,
   rm: RmAnalytics,
   rmRegions: RmRegionList,
   regions: SelectRegion,
