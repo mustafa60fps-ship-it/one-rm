@@ -27,30 +27,6 @@ export const modules = [
   },
 ];
 
-export const caPlatform = {
-  filters: ['All Regions', 'Consumer', 'SME', 'Oct 2026'],
-  kpis: [
-    { label: 'Outstanding balance', value: 'Rp 128.4 T', note: '+4.8% YoY', color: 'red' },
-    { label: 'Active customers', value: '1.82 M', note: '+2.1% YoY', color: 'navy' },
-    { label: 'NPL ratio', value: '2.31%', note: '-18 bps YoY', color: 'orange' },
-    { label: 'Coverage ratio', value: '146%', note: '+7 pp YoY', color: 'green' },
-    { label: 'Open alerts', value: '1,248', note: '182 high priority', color: 'red' },
-  ],
-  // Outstanding balance, Rp trillion, last 12 months
-  trend: [
-    { m: 'Nov', v: 120.4 }, { m: 'Dec', v: 121.0 }, { m: 'Jan', v: 121.3 },
-    { m: 'Feb', v: 122.0 }, { m: 'Mar', v: 122.6 }, { m: 'Apr', v: 123.1 },
-    { m: 'May', v: 123.8 }, { m: 'Jun', v: 124.7 }, { m: 'Jul', v: 125.3 },
-    { m: 'Aug', v: 126.2 }, { m: 'Sep', v: 127.5 }, { m: 'Oct', v: 128.4 },
-  ],
-  alerts: [
-    { label: 'Delinquency acceleration', count: 182, level: 'High' },
-    { label: 'Rapid balance outflow', count: 146, level: 'High' },
-    { label: 'Limit utilization >90%', count: 394, level: 'Med' },
-    { label: 'Dormant high-value customers', count: 526, level: 'Med' },
-  ],
-};
-
 // One RM Analytics, split by area.
 // Each area holds raw figures; the KPIs on screen are calculated from them in App.js:
 //   Qualified opportunities = funnel.qualified
