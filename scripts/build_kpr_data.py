@@ -2,9 +2,11 @@
 Builds src/kprData.js from the mortgage (KPR) audit extract.
 
 Usage (from the my-app folder):
-    python scripts/build_kpr_data.py data/OCTOBank_Mortgage_Dummy_Data_10000.xlsx
+    npm run data:kpr                      (or: py scripts/build_kpr_data.py)
+The mortgage Excel is found in the data folder by its columns (KPR_COLUMNS), whatever its file or sheet name.
+A path can still be given:  py scripts/build_kpr_data.py "data/Mortgage.xlsx"
 
-Needs: pandas and openpyxl  (pip install pandas openpyxl)
+Needs: pandas and openpyxl  (py -m pip install --user pandas openpyxl)
 
 Definitions used (change them here, the dashboard follows):
   - Open book          : Status is not 'Closed' (Active + Restructured)
@@ -26,6 +28,17 @@ from pathlib import Path
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from excel_finder import find_excel  # noqa: E402
+
+# Columns this script reads; used to recognise the mortgage Excel in data/.
+KPR_COLUMNS = [
+    'Balance_Equivalent_IDR', 'Original_Balance_Equivalent_IDR/ Plafon', 'Days_Past_Due', 'Area',
+    'Branch (Syariah/Konvensional)', 'Branch_Name', 'Customer_CIF', 'Facility_Tenure', 'Interest Rate',
+    'Interest Rate Flag', 'Interest Rate from Pricing', 'Kolektibilitas', 'Maturity_Date', 'NPL Flag', 'Open_Date',
+    'Paid_Off_Date', 'Periode Audit/As of', 'Primary/Secondary', 'Product_Description', 'Referal',
+    'Sales Name_With Branch', 'Status',
+]
 AREA_TO_REGION = {
     'Area Jakarta': 'Jakarta', 'Area Tangerang': 'Jakarta', 'Area Bekasi': 'Jakarta',
     'Area Bandung': 'Jabar & Jateng', 'Area Semarang': 'Jabar & Jateng', 'Area Yogyakarta': 'Jabar & Jateng',
@@ -50,8 +63,9 @@ def wavg(df, col):
     return round(float((df[col] * df['os']).sum() / w), 2) if w else 0.0
 
 
-def load(path):
-    df = pd.read_excel(path, sheet_name='Dummy Data')
+def load(path, sheet):
+    df = pd.read_excel(path, sheet_name=sheet)
+    df.columns = [str(c).strip() for c in df.columns]
     df = df.rename(columns={
         'Balance_Equivalent_IDR': 'os',
         'Original_Balance_Equivalent_IDR/ Plafon': 'plafon',
@@ -272,9 +286,9 @@ def build(all_df, as_of):
 
 
 def main():
-    src = Path(sys.argv[1] if len(sys.argv) > 1 else 'OCTOBank_Mortgage_Dummy_Data_10000.xlsx')
+    src, sheet = find_excel(KPR_COLUMNS, 'Mortgage (KPR)', sys.argv[1] if len(sys.argv) > 1 else None)
     out = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent / 'src' / 'kprData.js')
-    df = load(src)
+    df = load(src, sheet)
     as_of = df['Periode Audit/As of'].max()
     views = {'All regions': build(df, as_of)}
     for r in REGIONS:

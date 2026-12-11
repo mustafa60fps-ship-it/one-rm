@@ -3,6 +3,7 @@ import './App.css';
 import { KprAudit, KprCollection, PersonalLoanAudit, KPR_TABS } from './auditPages';
 import { PageTabs } from './auditComponents';
 import { ErDashboard } from './erPage';
+import { WealthCreditLineAudit } from './wclPage';
 import {
   Page, FilterChips, KpiRow, Panel, HBars, Donut, ActionList, Icon, COLORS,
 } from './components';
@@ -88,25 +89,20 @@ function RmAnalytics({ go, rmArea: area, setRmArea: setArea }) {
         <span className="area-note">Showing {area === 'All areas' ? 'all areas' : area} • Oct 2026</span>
       </div>
       <KpiRow items={view.kpis} />
-      <div className="grid-2-1">
-        <Panel title="Opportunity funnel" subtitle="From analytical signal to completed RM action | % = conversion from previous stage">
-          <HBars items={view.funnel} mode="funnel" showConversion />
-        </Panel>
-        <Panel
-          title="Top RM actions"
-          subtitle="Recommended next-best actions"
-          footer={
-            <button
-              className="link-btn panel-link"
-              onClick={() => (area === 'All areas' ? go('regions') : go('regional', area))}
-            >
-              Consumer lending view ›
-            </button>
-          }
-        >
-          <ActionList items={view.actions} />
-        </Panel>
-      </div>
+      <Panel
+        title="Opportunity funnel"
+        subtitle="From analytical signal to completed RM action | % = conversion from previous stage"
+        footer={
+          <button
+            className="link-btn panel-link"
+            onClick={() => (area === 'All areas' ? go('regions') : go('regional', area))}
+          >
+            Consumer lending view ›
+          </button>
+        }
+      >
+        <HBars items={view.funnel} mode="funnel" showConversion />
+      </Panel>
     </Page>
   );
 }
@@ -133,7 +129,7 @@ function RmRegionList({ go, setRmArea }) {
 
   const rows = [...rmRegionList].sort((x, y) => (desc ? y[sortKey] - x[sortKey] : x[sortKey] - y[sortKey]));
   const sum = (k) => rmRegionList.reduce((s, r) => s + r[k], 0);
-  const totals = { plafondT: sum('plafondT'), outstandingT: sum('outstandingT'), issues: sum('issues'), atRiskT: sum('atRiskT') };
+  const totals = { plafondT: sum('plafondT'), outstandingT: sum('outstandingT'), issues: sum('issues') };
 
   const open = (area) => { setRmArea(area); go('rm'); };
 
@@ -167,9 +163,7 @@ function RmRegionList({ go, setRmArea }) {
           <span>Region</span>
           <span className={sortKey === 'plafondT' ? 'is-sorted' : ''}>Plafond</span>
           <span className={sortKey === 'outstandingT' ? 'is-sorted' : ''}>Outstanding</span>
-          <span>Utilisation</span>
           <span className={sortKey === 'issues' ? 'is-sorted' : ''}>Potential issues</span>
-          <span>Value at risk</span>
           <span />
         </div>
 
@@ -180,12 +174,10 @@ function RmRegionList({ go, setRmArea }) {
               {rpT(r.plafondT)}
             </span>
             <span className="cell-strong">{rpT(r.outstandingT)}</span>
-            <span>{Math.round((r.outstandingT / r.plafondT) * 100)}%</span>
             <span>
               <span className="cell-strong">{r.issues}</span>
               <span className={'badge badge-' + r.level + ' badge-inline'}>{LEVEL_TEXT[r.level]}</span>
             </span>
-            <span>{rpT(r.atRiskT)}</span>
             <span className="row-chevron">›</span>
           </button>
         ))}
@@ -194,9 +186,7 @@ function RmRegionList({ go, setRmArea }) {
           <span className="region-name">All areas</span>
           <span className="cell-strong">{rpT(totals.plafondT)}</span>
           <span className="cell-strong">{rpT(totals.outstandingT)}</span>
-          <span>{Math.round((totals.outstandingT / totals.plafondT) * 100)}%</span>
           <span className="cell-strong">{totals.issues.toLocaleString('en-US')}</span>
-          <span>{rpT(totals.atRiskT)}</span>
           <span className="row-chevron">›</span>
         </button>
       </div>
@@ -336,6 +326,7 @@ const SCREENS = {
   kprAudit: KprAudit,
   kprCollection: KprCollection,
   plAudit: PersonalLoanAudit,
+  wclAudit: WealthCreditLineAudit,
 };
 
 export default function App() {

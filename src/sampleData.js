@@ -84,4 +84,60 @@ export const plSample = {
     { name: '30-50%', share: 49, npl: 4.0 },
     { name: '> 50%', share: 17, npl: 8.6 },
   ],
+  // 4. Region and area. Reference regions converted to the 6 CA Platform regions:
+  // Jawa Barat + Jawa Tengah-DIY -> Jabar & Jateng; Kalimantan + Sulawesi-Timur -> Indonesia Timur & Kalimantan
+  // (rates weighted by OS). The reference has no Syariah figures.
+  regions: [
+    { name: 'Jakarta', osT: 8.1, npl: 3.4, dpd30: 6.0, rollNpl: 2.1, worst: 'Bekasi 4.6%' },
+    { name: 'Jabar & Jateng', osT: 5.5, npl: 3.8, dpd30: 6.6, rollNpl: 2.4, worst: 'Bandung 4.8%' },
+    { name: 'Jawa Timur & Bali Nusra', osT: 2.6, npl: 3.8, dpd30: 6.6, rollNpl: 2.4, worst: 'Surabaya 4.5%' },
+    { name: 'Sumatera', osT: 2.7, npl: 5.1, dpd30: 8.9, rollNpl: 3.4, worst: 'Medan 6.2%' },
+    { name: 'Indonesia Timur & Kalimantan', osT: 2.5, npl: 5.2, dpd30: 8.9, rollNpl: 3.6, worst: 'Pontianak 7.0%' },
+  ],
+  // 5. Channel
+  channels: [
+    { name: 'Payroll/partnership', share: 38, fpd: 0.3, npl: 1.6 },
+    { name: 'Branch', share: 24, fpd: 0.9, npl: 3.3 },
+    { name: 'Digital', share: 21, fpd: 3.4, npl: 7.2 },
+    { name: 'Telesales', share: 11, fpd: 2.6, npl: 5.9 },
+    { name: 'DSA/agent', share: 6, fpd: 3.9, npl: 8.1 },
+  ],
+  channelNote: 'Digital, telesales, and DSA: 38% of booking but 61% of total NPL.',
+  // 6. Pricing
+  pricing: [
+    { name: 'A (high)', rate: 11.5, npl: 1.2, margin: 6.1 },
+    { name: 'B', rate: 15.0, npl: 3.5, margin: 3.2 },
+    { name: 'C', rate: 19.5, npl: 7.9, margin: 0.4 },
+    { name: 'D (low)', rate: 22.0, npl: 14.2, margin: -3.8 },
+  ],
+  pricingNote: '*Interest less cost of funds, opex, and cost of credit. Exceptions outside the pricing scheme: 4.1% of booking. Provision/admin fees are audited against price transparency provisions.',
+  // 7. Sales performance
+  salesKpis: [
+    { label: 'Booking YTD', value: 'Rp 11.8 T', note: '104% of target', color: 'red' },
+    { label: 'Booking Oct', value: 'Rp 1.26 T', note: '+8% MoM', color: 'navy' },
+    { label: 'Approval rate', value: '58%', note: 'target 55%', color: 'green' },
+    { label: 'Processing time', value: '1.4 days', note: 'target 2 days', color: 'green' },
+    { label: 'Score override', value: '5.3%', note: '+1.1 pt', color: 'orange' },
+    { label: 'Early repayment', value: '9.4%', note: 'target 8%', color: 'orange' },
+  ],
+  // Monthly values read from the reference bar heights (Jan-Oct add up to Booking YTD Rp 11.8 T)
+  monthlyTargetT: 1.13,
+  monthlyBooking: [
+    { label: 'Nov', value: 1.02 }, { label: 'Dec', value: 1.05 }, { label: 'Jan', value: 1.08 }, { label: 'Feb', value: 1.1 },
+    { label: 'Mar', value: 1.11 }, { label: 'Apr', value: 1.12 }, { label: 'May', value: 1.12 }, { label: 'Jun', value: 1.12 },
+    { label: 'Jul', value: 1.24 }, { label: 'Aug', value: 1.28 }, { label: 'Sep', value: 1.36 }, { label: 'Oct', value: 1.26 },
+  ],
+  funnel: [
+    { label: 'Submission', value: 46200 },
+    { label: 'Passed scoring', value: 31400 },
+    { label: 'Approved', value: 26800 },
+    { label: 'Disbursement', value: 24000 },
+  ],
+  salesRm: [
+    { name: 'TS-2204 (Medan)', bookingB: 86, achievement: 142, fpd: 4.8, override: 17 },
+    { name: 'DSA-0912 (Pontianak)', bookingB: 64, achievement: 131, fpd: 5.2, override: 21 },
+    { name: 'CB-0310 (Jakarta)', bookingB: 71, achievement: 102, fpd: 0.6, override: 2 },
+    { name: 'CB-0745 (Makassar)', bookingB: 29, achievement: 58, fpd: 0.7, override: 1 },
+  ],
+  salesNote: 'Sales above 130% achievement have 5 times higher FPD and score override above 15%. Test sampling of income documents and data verification (KTP, payslip).',
 };

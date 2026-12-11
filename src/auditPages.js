@@ -409,6 +409,98 @@ export function PersonalLoanAudit({ go }) {
           </SubPanel>
         </div>
       </Section>
+
+      <Section n={4} title="Region and area">
+        <DataTable
+          rows={d.regions}
+          columns={[
+            { key: 'name', label: 'Region', align: 'left' },
+            { key: 'osT', label: 'OS (Rp T)', format: (x) => x.toFixed(1) },
+            { key: 'npl', label: 'NPL', format: (x) => pct(x), heat: (x) => (x >= 4.5 ? 'bad' : x >= 2 ? 'warn' : 'good') },
+            { key: 'dpd30', label: 'DPD 30+', format: (x) => pct(x) },
+            { key: 'rollNpl', label: 'Roll rate to NPL', format: (x) => pct(x) },
+            { key: 'worst', label: 'Area with highest NPL' },
+          ]}
+        />
+        <p className="sub-footnote">
+          Reference regions converted to the 6 CA Platform regions (Jawa Barat + Jawa Tengah-DIY, Kalimantan + Sulawesi-Timur
+          combined, weighted by OS). The reference has no Syariah figures.
+        </p>
+      </Section>
+
+      <div className="grid-1-1">
+        <Section n={5} title="Channel">
+          <DataTable
+            rows={d.channels}
+            columns={[
+              { key: 'name', label: 'Channel', align: 'left' },
+              { key: 'share', label: 'Share booking', format: (x) => pct(x, 0) },
+              { key: 'fpd', label: 'FPD', format: (x) => pct(x), heat: (x) => (x < 1 ? 'good' : 'bad') },
+              { key: 'npl', label: 'NPL', format: (x) => pct(x), heat: (x) => (x < 2 ? 'good' : x < 4 ? 'warn' : 'bad') },
+            ]}
+          />
+          <p className="sub-footnote">{d.channelNote}</p>
+        </Section>
+        <Section n={6} title="Pricing">
+          <p className="panel-sub">Effective interest per credit score band vs risk cost</p>
+          <DataTable
+            rows={d.pricing}
+            columns={[
+              { key: 'name', label: 'Score', align: 'left' },
+              { key: 'rate', label: 'Interest', format: (x) => pct(x) },
+              { key: 'npl', label: 'NPL', format: (x) => pct(x) },
+              {
+                key: 'margin',
+                label: 'Real margin*',
+                format: (x) => `${x >= 0 ? '+' : ''}${pct(x)}`,
+                heat: (x) => (x < 0 ? 'bad' : x < 1 ? 'warn' : 'good'),
+              },
+            ]}
+          />
+          <p className="sub-footnote">{d.pricingNote}</p>
+        </Section>
+      </div>
+
+      <Section n={7} title="Sales performance">
+        <KpiRow items={d.salesKpis} />
+        <div className="grid-1-1">
+          <div>
+            <SubPanel title="Monthly booking vs target (Rp T). Yellow line = target.">
+              <VBars
+                items={d.monthlyBooking.map((m) => ({
+                  ...m,
+                  compare: d.monthlyTargetT,
+                  color: m.value >= d.monthlyTargetT ? '#7cc576' : '#c9c3dc',
+                }))}
+                format={(x) => x.toFixed(2)}
+                seriesLabel="Booking"
+                compareLabel="Target"
+                compareColor="#e0b400"
+              />
+            </SubPanel>
+            <SubPanel title="Application funnel (this month)">
+              <TrackBars
+                items={d.funnel.map((f, i) => ({ ...f, color: i === d.funnel.length - 1 ? 'green' : 'slate' }))}
+                max={d.funnel[0].value}
+                format={(x) => num(x)}
+              />
+            </SubPanel>
+          </div>
+          <SubPanel title="Sales/RM: quantity vs quality">
+            <DataTable
+              rows={d.salesRm}
+              columns={[
+                { key: 'name', label: 'Sales', align: 'left' },
+                { key: 'bookingB', label: 'Booking (Rp B)' },
+                { key: 'achievement', label: 'Achievement', format: (x) => pct(x, 0), heat: (x) => (x >= 100 ? 'good' : x < 80 ? 'bad' : null) },
+                { key: 'fpd', label: 'FPD', format: (x) => pct(x), heat: (x) => (x >= 2 ? 'bad' : 'good') },
+                { key: 'override', label: 'Score override', format: (x) => pct(x, 0), heat: (x) => (x >= 10 ? 'bad' : null) },
+              ]}
+            />
+          </SubPanel>
+        </div>
+        <p className="callout">{d.salesNote}</p>
+      </Section>
     </Page>
   );
 }

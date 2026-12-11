@@ -14,11 +14,12 @@ export const heatVsAvg = (avg) => (v) => (v <= avg * 0.9 ? 'good' : v >= avg * 1
 
 /* ---------- Section frame ---------- */
 
-export function Section({ n, title, sample, children }) {
+export function Section({ n, title, sample, tag, children }) {
   return (
     <section className="audit-section">
       <h2 className="audit-section-title">
         {n}. {title}
+        {tag && <span className="section-tag">{tag}</span>}
         {sample && <SampleTag text={sample === true ? undefined : sample} />}
       </h2>
       {children}
@@ -113,6 +114,20 @@ export function StackedBar({ segments, showExtremes = true }) {
   );
 }
 
+/* ---------- Highest / lowest tag inside a legend ---------- */
+
+// Returns '(Highest)' / '(Lowest)' for the item, or null. Used where the legend already lists every value.
+export function extremeTag(items, item, valueKey = 'value') {
+  if (!items || items.length < 2) return null;
+  const vals = items.map((i) => i[valueKey]);
+  const max = Math.max(...vals);
+  const min = Math.min(...vals);
+  if (max === min) return null;
+  if (item[valueKey] === max) return <span className="legend-tag legend-tag-hi">(Highest)</span>;
+  if (item[valueKey] === min) return <span className="legend-tag legend-tag-lo">(Lowest)</span>;
+  return null;
+}
+
 /* ---------- Highest / lowest line under a chart ---------- */
 
 // items: [{ label, value }]. Shows the highest and lowest item with its value.
@@ -135,7 +150,7 @@ export function Extremes({ items, format = (v) => v, valueKey = 'value', labelKe
 // is drawn over the bars (e.g. same month last year).
 export function VBars({
   items, format = (v) => v, height = 170, color = '#9fc4b4', lastColor = COLORS.orange,
-  compareLabel, seriesLabel = 'This period', showExtremes = true,
+  compareLabel, seriesLabel = 'This period', showExtremes = true, compareColor = COLORS.navy,
 }) {
   const W = 760;
   const top = 18;
@@ -160,7 +175,7 @@ export function VBars({
               width={barW}
               height={Math.max(1, top + plotH - y(i.value))}
               rx="4"
-              fill={idx === items.length - 1 ? lastColor : color}
+              fill={i.color || (idx === items.length - 1 ? lastColor : color)}
             >
               <title>{`${i.label}: ${format(i.value)}${i.compare != null ? ` (${compareLabel}: ${format(i.compare)})` : ''}`}</title>
             </rect>
@@ -175,9 +190,9 @@ export function VBars({
         ))}
         {hasCompare && (
           <g>
-            <path d={line} fill="none" stroke={COLORS.navy} strokeWidth="2" strokeDasharray="6 4" />
+            <path d={line} fill="none" stroke={compareColor} strokeWidth="2" strokeDasharray="6 4" />
             {items.map((i, idx) => (
-              <circle key={idx} cx={cx(idx)} cy={y(i.compare ?? 0)} r="3.5" fill="#fff" stroke={COLORS.navy} strokeWidth="2">
+              <circle key={idx} cx={cx(idx)} cy={y(i.compare ?? 0)} r="3.5" fill="#fff" stroke={compareColor} strokeWidth="2">
                 <title>{`${compareLabel}, ${i.label}: ${format(i.compare ?? 0)}`}</title>
               </circle>
             ))}
@@ -187,7 +202,7 @@ export function VBars({
       {hasCompare && (
         <ul className="legend chart-legend">
           <li><span className="swatch" style={{ background: color }} />{seriesLabel}</li>
-          <li><span className="legend-dash" />{compareLabel}</li>
+          <li><span className="legend-dash" style={{ borderTopColor: compareColor }} />{compareLabel}</li>
         </ul>
       )}
       {showExtremes && <Extremes items={items} format={format} />}
@@ -364,7 +379,8 @@ export function LineTrend({ points, format = (v) => v, height = 200, color = COL
 
 /* ---------- Donut chart with % labels ---------- */
 
-export function DonutChart({ items, colors, showExtremes = true }) {
+// format: how values appear in the legend and highest/lowest line (default keeps the ER dashboard wording)
+export function DonutChart({ items, colors, showExtremes = true, format = (v) => `${v} ER`, showValues = false }) {
   const total = items.reduce((s, i) => s + i.value, 0);
   const r = 70;
   const c = 2 * Math.PI * r;
@@ -400,10 +416,45 @@ export function DonutChart({ items, colors, showExtremes = true }) {
       )}
       <ul className="legend chart-legend">
         {items.map((it, idx) => (
-          <li key={it.label}><span className="swatch" style={{ background: colors[idx % colors.length] }} />{it.label}</li>
+          <li key={it.label}>
+            <span className="swatch" style={{ background: colors[idx % colors.length] }} />
+            {it.label}
+            {showValues && <strong>{format(it.value)}</strong>}
+            {showValues && showExtremes && extremeTag(items, it)}
+          </li>
         ))}
       </ul>
-      {showExtremes && total > 0 && <Extremes items={items} format={(v) => `${v} ER`} />}
+      {showExtremes && !showValues && total > 0 && <Extremes items={items} format={format} />}
+    </div>
+  );
+}
+
+/* ---------- Single bar split into parts, labelled with counts ---------- */
+
+// items: [{ label, value, color }]. One horizontal bar; each part shows its count and share.
+export function SplitBar({ items, format = (v) => v, showExtremes = true }) {
+  const total = items.reduce((s, i) => s + i.value, 0) || 1;
+  return (
+    <div>
+      <div className="split-bar">
+        {items.map((i) => {
+          const share = (i.value / total) * 100;
+          return (
+            <div key={i.label} className="split-seg" style={{ width: share + '%', background: i.color }} title={`${i.label}: ${format(i.value)} (${share.toFixed(0)}%)`}>
+              {share >= 4 && <span>{share.toFixed(0)}%</span>}
+            </div>
+          );
+        })}
+      </div>
+      <ul className="legend chart-legend">
+        {items.map((i) => (
+          <li key={i.label}>
+            <span className="swatch" style={{ background: i.color }} />
+            {i.label} <strong>{format(i.value)}</strong>
+            {showExtremes && extremeTag(items, i)}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

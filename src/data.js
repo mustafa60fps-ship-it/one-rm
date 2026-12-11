@@ -173,7 +173,7 @@ export const regional = {
 // target: the screen each card opens (null = not built yet).
 export const products = [
   { name: 'Mortgage & @Work', icon: 'doc', value: 'Rp 23.8 T', share: '62% of portfolio', growth: '+7.4% YoY', color: 'red', target: 'kprAudit' },
-  { name: 'Wealth Credit Line', icon: 'grid', value: 'Rp 2.9 T', share: '8% of portfolio', growth: '+11.6% YoY', color: 'orange', target: null },
+  { name: 'Wealth Credit Line', icon: 'grid', value: 'Rp 2.9 T', share: '8% of portfolio', growth: '+11.6% YoY', color: 'orange', target: 'wclAudit' },
   { name: 'Personal Loan', icon: 'search', value: 'Rp 4.6 T', share: '12% of portfolio', growth: '+3.1% YoY', color: 'green', target: 'plAudit' },
   { name: 'Indirect Auto Business', icon: 'doc', value: 'Rp 6.9 T', share: '18% of portfolio', growth: '+4.8% YoY', color: 'navy', target: null },
 ];
