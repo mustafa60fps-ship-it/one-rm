@@ -4,12 +4,17 @@ import { KprAudit, KprCollection, PersonalLoanAudit, KPR_TABS } from './auditPag
 import { PageTabs } from './auditComponents';
 import { ErDashboard } from './erPage';
 import { WealthCreditLineAudit } from './wclPage';
+import { ExportButton, RmBulletin } from './bulletin';
+import { ErBreakdown } from './rmErSection';
+import { SampleTab } from './rmSampleTab';
+import { AuditeeProfile } from './rmAuditeeProfile';
 import {
   Page, FilterChips, KpiRow, Panel, HBars, Donut, ActionList, Icon, COLORS,
 } from './components';
 import {
-  modules, rmAnalytics, rmAreas, rmRegionList, regions, regional, products, mortgage,
+  modules, regions, regional, products, mortgage,
 } from './data';
+import { ONERM } from './rmRegionData';
 
 /* Screen 1: Main menu */
 function MainMenu({ go }) {
@@ -39,38 +44,43 @@ function MainMenu({ go }) {
 
 /* Screen 2: CA Platform is the ER dashboard (src/erPage.js) */
 
-/* Screen 3: One RM Analytics */
+/* Screen 3: One RM Analytics
+   Every One RM number comes from the One RM dataset via scripts/build_onerm_data.py (src/rmRegionData.js).
+   Figures the dataset does not have are shown as "Not in data", never typed in. */
 
-// Formats a value in Rp billion as "Rp 410 B" or "Rp 1.28 T".
-const rpFromB = (b) => (b >= 1000 ? `Rp ${(b / 1000).toFixed(2)} T` : `Rp ${b} B`);
+const rpB = (b) => (b >= 1000 ? `Rp ${(b / 1000).toFixed(2)} T` : `Rp ${b.toFixed(1)} B`);
+const RM_AREAS = ['All areas', ...ONERM.regions.map((r) => r.name)];
+const RM_TOTAL = {
+  name: 'All areas',
+  branches: ONERM.regions.reduce((s, r) => s + r.branches, 0),
+  accounts: ONERM.regions.reduce((s, r) => s + r.accounts, 0),
+  plafondB: ONERM.regions.reduce((s, r) => s + r.plafondB, 0),
+  outstandingB: ONERM.regions.reduce((s, r) => s + r.outstandingB, 0),
+  issues: ONERM.regions.reduce((s, r) => s + (r.issues || 0), 0),
+};
+const rmFigures = (area) => (area === 'All areas' ? RM_TOTAL : ONERM.regions.find((r) => r.name === area) || RM_TOTAL);
 
-// Turns one area's raw figures (from data.js) into what the screen shows.
-function buildRmView(d) {
-  const f = d.funnel;
-  const pct = (part, whole) => ((part / whole) * 100).toFixed(1);
-  return {
-    kpis: [
-      { label: 'Qualified opportunities', value: f.qualified.toLocaleString('en-US'), note: `Rp ${d.potentialT.toFixed(1)} T potential`, color: 'navy' },
-      { label: 'High-priority clients', value: d.highPriority.toLocaleString('en-US'), note: `Top ${Math.round(pct(d.highPriority, f.qualified))}% by score`, color: 'red' },
-      { label: 'Contacted this month', value: Math.round((f.contacted / f.accepted) * 100) + '%', note: `+${d.contactedChangePp} pp vs Sep`, color: 'green' },
-      { label: 'Estimated conversion', value: rpFromB(d.estConversionB), note: `${pct(f.converted, f.qualified)}% weighted rate`, color: 'navy' },
-    ],
-    funnel: [
-      { label: 'Signals detected', value: f.signals, color: 'navy' },
-      { label: 'Qualified', value: f.qualified, color: 'slate' },
-      { label: 'RM accepted', value: f.accepted, color: 'green' },
-      { label: 'Contacted', value: f.contacted, color: 'green' },
-      { label: 'Converted', value: f.converted, color: 'red' },
-    ],
-    // Highest value first, so the ranking reflects the selected area
-    actions: [...d.actions]
-      .sort((x, y) => y.valueB - x.valueB)
-      .map((x) => ({ title: x.title, sub: `${x.clients} clients`, value: rpFromB(x.valueB) })),
-  };
+function SourceNote() {
+  return (
+    <p className="onerm-source">
+      Source: <b>{ONERM.source}</b> (sheet "{ONERM.sheet}", {ONERM.rows.toLocaleString('en-US')} rows) •
+      Position {ONERM.systemDate} (System_Date) • Region and city from <b>{ONERM.mapping}</b> (not in the dataset; assumption to confirm)
+    </p>
+  );
 }
 
+// Tabs inside the One RM region page
+const RM_TABS = [
+  { screen: 'dashboard', label: 'Dashboard' },
+  { screen: 'profile', label: 'Auditee Profile' },
+  { screen: 'er', label: 'One RM Analytics Testing' },
+  { screen: 'sample', label: 'Sample' },
+];
+
 function RmAnalytics({ go, rmArea: area, setRmArea: setArea }) {
-  const view = buildRmView(rmAnalytics[area]);
+  const f = rmFigures(area);
+  const [bulletin, setBulletin] = useState(false);
+  const [tab, setTab] = useState('dashboard');
 
   return (
     <Page
@@ -79,30 +89,63 @@ function RmAnalytics({ go, rmArea: area, setRmArea: setArea }) {
       backLabel="Back to region list"
       onBack={() => go('rmRegions')}
     >
-      <div className="area-picker">
-        <label htmlFor="rm-area">Area</label>
-        <select id="rm-area" value={area} onChange={(e) => setArea(e.target.value)}>
-          {rmAreas.map((a) => (
-            <option key={a} value={a}>{a}</option>
-          ))}
-        </select>
-        <span className="area-note">Showing {area === 'All areas' ? 'all areas' : area} • Oct 2026</span>
-      </div>
-      <KpiRow items={view.kpis} />
-      <Panel
-        title="Opportunity funnel"
-        subtitle="From analytical signal to completed RM action | % = conversion from previous stage"
-        footer={
-          <button
-            className="link-btn panel-link"
-            onClick={() => (area === 'All areas' ? go('regions') : go('regional', area))}
+      <PageTabs tabs={RM_TABS} active={tab} go={setTab} />
+      {tab !== 'sample' && (
+        <div className="area-picker">
+          <label htmlFor="rm-area">Area</label>
+          <select id="rm-area" value={area} onChange={(e) => setArea(e.target.value)}>
+            {RM_AREAS.map((a) => (
+              <option key={a} value={a}>{a}</option>
+            ))}
+          </select>
+          <span className="area-note">Showing {area === 'All areas' ? 'all areas' : area} • {ONERM.systemDate}</span>
+          {tab === 'dashboard' && (
+            <span className="area-picker-end"><ExportButton onClick={() => setBulletin(true)} /></span>
+          )}
+        </div>
+      )}
+      {bulletin && <RmBulletin area={area} onClose={() => setBulletin(false)} />}
+      {tab === 'dashboard' ? (
+        <>
+          <KpiRow
+            items={[
+              { label: 'Active accounts', value: f.accounts.toLocaleString('en-US'), note: `${f.branches} branches • Status = 1`, color: 'navy' },
+              { label: 'Plafond', value: rpB(f.plafondB), note: 'Active accounts', color: 'slate' },
+              { label: 'Outstanding', value: rpB(f.outstandingB), note: 'Active accounts', color: 'green' },
+              { label: 'Potential issues', value: f.issues == null ? 'Not in data' : f.issues.toLocaleString('en-US'), note: `From ${ONERM.erWithResults.length} of 10 ERs with results`, color: 'red' },
+            ]}
+          />
+          <Panel
+            title="Not in the One RM data source"
+            subtitle={`${ONERM.source} has no columns for these, so they are not shown (no numbers are made up)`}
+            footer={
+              <button
+                className="link-btn panel-link"
+                onClick={() => (area === 'All areas' ? go('regions') : go('regional', area))}
+              >
+                Consumer lending view ›
+              </button>
+            }
           >
-            Consumer lending view ›
-          </button>
-        }
-      >
-        <HBars items={view.funnel} mode="funnel" showConversion />
-      </Panel>
+            <ul className="onerm-missing">
+              {ONERM.notInSource.map((n) => (
+                <li key={n.label}>
+                  <span className="onerm-missing-label">{n.label}</span>
+                  <span className="onerm-missing-badge">Not in data</span>
+                  <span className="onerm-missing-need">Needs {n.needs}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <SourceNote />
+        </>
+      ) : tab === 'profile' ? (
+        <AuditeeProfile region={area} />
+      ) : tab === 'er' ? (
+        <ErBreakdown region={area} />
+      ) : (
+        <SampleTab region={area} setRegion={setArea} regions={RM_AREAS} />
+      )}
     </Page>
   );
 }
@@ -110,15 +153,13 @@ function RmAnalytics({ go, rmArea: area, setRmArea: setArea }) {
 /* Screen 3a: One RM Analytics region list (sortable rows) */
 
 const SORTS = [
-  { key: 'plafondT', label: 'Sort by Plafond' },
-  { key: 'outstandingT', label: 'Sort by Outstanding' },
+  { key: 'plafondB', label: 'Sort by Plafond' },
+  { key: 'outstandingB', label: 'Sort by Outstanding' },
   { key: 'issues', label: 'Sort by Potential Issue' },
 ];
-const LEVEL_TEXT = { high: 'High', med: 'Medium', low: 'Low' };
-const rpT = (v) => `Rp ${v.toFixed(1)} T`;
 
 function RmRegionList({ go, setRmArea }) {
-  const [sortKey, setSortKey] = useState('plafondT');
+  const [sortKey, setSortKey] = useState('plafondB');
   const [desc, setDesc] = useState(true);
 
   // Clicking the active sort again flips the order
@@ -127,10 +168,8 @@ function RmRegionList({ go, setRmArea }) {
     else { setSortKey(key); setDesc(true); }
   };
 
-  const rows = [...rmRegionList].sort((x, y) => (desc ? y[sortKey] - x[sortKey] : x[sortKey] - y[sortKey]));
-  const sum = (k) => rmRegionList.reduce((s, r) => s + r[k], 0);
-  const totals = { plafondT: sum('plafondT'), outstandingT: sum('outstandingT'), issues: sum('issues') };
-
+  const val = (r) => r[sortKey] ?? -1;
+  const rows = [...ONERM.regions].sort((x, y) => (desc ? val(y) - val(x) : val(x) - val(y)));
   const open = (area) => { setRmArea(area); go('rm'); };
 
   return (
@@ -151,45 +190,46 @@ function RmRegionList({ go, setRmArea }) {
             {s.key === sortKey && <span className="sort-arrow">{desc ? ' ↓' : ' ↑'}</span>}
           </button>
         ))}
-        <ul className="legend level-legend">
-          <li><span className="swatch level-high" />High issue level</li>
-          <li><span className="swatch level-med" />Medium</li>
-          <li><span className="swatch level-low" />Low</li>
-        </ul>
       </div>
 
       <div className="region-table">
         <div className="region-row region-head">
           <span>Region</span>
-          <span className={sortKey === 'plafondT' ? 'is-sorted' : ''}>Plafond</span>
-          <span className={sortKey === 'outstandingT' ? 'is-sorted' : ''}>Outstanding</span>
-          <span className={sortKey === 'issues' ? 'is-sorted' : ''}>Potential issues</span>
+          <span className={sortKey === 'plafondB' ? 'is-sorted' : ''}>Plafond</span>
+          <span className={sortKey === 'outstandingB' ? 'is-sorted' : ''}>Outstanding</span>
+          <span className={sortKey === 'issues' ? 'is-sorted' : ''} title={`Accounts flagged by the ${ONERM.erWithResults.length} ERs that have results in the source`}>
+            Potential issues
+          </span>
           <span />
         </div>
 
         {rows.map((r) => (
-          <button key={r.name} className="region-row region-item" onClick={() => open(r.name)}>
-            <span className="region-name">{r.name}</span>
-            <span className={'level-cell level-' + r.level} title={`${LEVEL_TEXT[r.level]} issue level`}>
-              {rpT(r.plafondT)}
+          <button key={r.name} className={'region-row region-item' + (r.name === 'Not mapped' ? ' region-unmapped' : '')} onClick={() => open(r.name)}>
+            <span className="region-name">
+              {r.name}
+              <span className="region-sub">{r.branches} branches • {r.accounts.toLocaleString('en-US')} active accounts</span>
             </span>
-            <span className="cell-strong">{rpT(r.outstandingT)}</span>
-            <span>
-              <span className="cell-strong">{r.issues}</span>
-              <span className={'badge badge-' + r.level + ' badge-inline'}>{LEVEL_TEXT[r.level]}</span>
-            </span>
+            <span className="cell-strong">{rpB(r.plafondB)}</span>
+            <span className="cell-strong">{rpB(r.outstandingB)}</span>
+            <span className="cell-strong">{r.issues == null ? 'Not in data' : r.issues.toLocaleString('en-US')}</span>
             <span className="row-chevron">›</span>
           </button>
         ))}
 
         <button className="region-row region-item region-total" onClick={() => open('All areas')}>
           <span className="region-name">All areas</span>
-          <span className="cell-strong">{rpT(totals.plafondT)}</span>
-          <span className="cell-strong">{rpT(totals.outstandingT)}</span>
-          <span className="cell-strong">{totals.issues.toLocaleString('en-US')}</span>
+          <span className="cell-strong">{rpB(RM_TOTAL.plafondB)}</span>
+          <span className="cell-strong">{rpB(RM_TOTAL.outstandingB)}</span>
+          <span className="cell-strong">{RM_TOTAL.issues.toLocaleString('en-US')}</span>
           <span className="row-chevron">›</span>
         </button>
       </div>
+      <SourceNote />
+      <p className="onerm-source">
+        Plafond and Outstanding: active accounts (Status = 1). Potential issues: accounts with an ER result other than PASS;
+        only {ONERM.erWithResults.length} of the 10 ERs have results in the source. "Not mapped" = branches that are not regional
+        (Head Office-Human Resources, Centralized Private Banking Operation).
+      </p>
     </Page>
   );
 }

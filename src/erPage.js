@@ -129,7 +129,11 @@ export function ErDashboard({ go }) {
   }, [scope, sbu, cls]);
 
   const total = v.filtered.length;
-  const breakdown = ['Increasing', 'Stable', 'Decreasing'].map((c) => ({ label: c, value: v.byClass[c] }));
+  // One shade per class: dark red Increasing, red Stable, pink Decreasing (dark label on the pink bar)
+  const BREAKDOWN_SHADES = { Increasing: '#8e1b20', Stable: '#c8323a', Decreasing: '#f2a7b3' };
+  const breakdown = ['Increasing', 'Stable', 'Decreasing'].map((c) => ({
+    label: c, value: v.byClass[c], color: BREAKDOWN_SHADES[c], textColor: c === 'Decreasing' ? '#7d1f24' : undefined,
+  }));
   const breakdownFmt = (x) => `${x} (${total ? Math.round((x / total) * 100) : 0}%)`;
   const found = ERS.find((e) => e.code.toLowerCase() === query.trim().toLowerCase());
 

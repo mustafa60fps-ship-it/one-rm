@@ -181,7 +181,7 @@ export function VBars({
             </rect>
             {/* value inside the top of the bar, so it never collides with the comparison line */}
             {top + plotH - y(i.value) >= 18 ? (
-              <text x={cx(idx)} y={y(i.value) + 14} textAnchor="middle" className="vbar-text vbar-text-in">{format(i.value)}</text>
+              <text x={cx(idx)} y={y(i.value) + 14} textAnchor="middle" className="vbar-text vbar-text-in" style={i.textColor ? { fill: i.textColor } : undefined}>{format(i.value)}</text>
             ) : (
               <text x={cx(idx)} y={y(i.value) - 5} textAnchor="middle" className="vbar-text">{format(i.value)}</text>
             )}

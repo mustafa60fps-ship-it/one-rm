@@ -1,4 +1,5 @@
 // Consumer Lending audit pages: KPR audit, KPR collection monitoring, Personal Loan audit.
+import { useState } from 'react';
 import { Page, KpiRow, COLORS } from './components';
 import {
   Section, SubPanel, SampleTag, PageTabs, RegionSelect, StackedBar, VBars, TrackBars, DataTable, RollMatrix,
@@ -6,6 +7,7 @@ import {
 } from './auditComponents';
 import kprData from './kprData';
 import { kprSample, plSample } from './sampleData';
+import { ExportButton, MortgageBulletin } from './bulletin';
 
 // Values in reference units: 'OS (Rp T)' columns show trillions, 'Rp B' shows billions
 const osT = (b) => (b / 1000).toFixed(2);
@@ -25,16 +27,21 @@ export const KPR_TABS = [
 ];
 
 function KprHeader({ go, active, kprRegion, setKprRegion }) {
+  const [bulletin, setBulletin] = useState(false);
   return (
     <>
       <PageTabs tabs={KPR_TABS} active={active} go={go} />
-      <RegionSelect
-        id="kpr-region"
-        value={kprRegion}
-        options={kprData.regions}
-        onChange={setKprRegion}
-        note={`Position: ${kprData.asOf} • Open accounts only (active + restructured)`}
-      />
+      <div className="export-row">
+        <RegionSelect
+          id="kpr-region"
+          value={kprRegion}
+          options={kprData.regions}
+          onChange={setKprRegion}
+          note={`Position: ${kprData.asOf} • Open accounts only (active + restructured)`}
+        />
+        <ExportButton onClick={() => setBulletin(true)} />
+      </div>
+      {bulletin && <MortgageBulletin kprRegion={kprRegion} onClose={() => setBulletin(false)} />}
     </>
   );
 }
