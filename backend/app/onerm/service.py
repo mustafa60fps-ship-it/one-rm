@@ -7,7 +7,7 @@ import threading
 import time
 from datetime import datetime
 
-from . import config
+from app.core import config
 
 import build_onerm_data as B  # noqa: E402  (scripts/ is put on sys.path by config)
 import db_settings  # noqa: E402

@@ -4,3 +4,5 @@ __pycache__/
 db.sqlite3
 .env
 *.log
+tests/_test.sqlite3
+.pytest_cache/

@@ -1,4 +1,4 @@
-"""Loads and normalizes Mortgage dataset from Excel or Django ORM (PostgreSQL/SQLite)."""
+"""Loads and normalizes the Mortgage dataset from Excel or the database (PostgreSQL/SQLite via SQLAlchemy)."""
 from __future__ import annotations
 
 import datetime as dt
@@ -7,9 +7,13 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from django.conf import settings
+from sqlalchemy import func, select
 
-from mortgage.models import MortgageCustomer
+from app.core import config
+from app.core.db import SessionLocal
+from app.mortgage.models import (
+    DF_COLUMNS, STATUS_ACTIVE, STATUS_CLOSED, STATUS_LABELS, STATUS_RESTRUCTURED, MortgageCustomer,
+)
 
 EXCEL_SHEET_NAME = 'Dummy_Customers'
 REGIONS_ORDER = [
@@ -48,19 +52,19 @@ def _parse_status_value(val: Any) -> int:
     Excel dates 1900-01-01 and 1900-01-02.
     """
     if pd.isna(val):
-        return MortgageCustomer.STATUS_ACTIVE
+        return STATUS_ACTIVE
     if isinstance(val, (dt.datetime, pd.Timestamp)):
         if val.year == 1900 and val.month == 1:
             return int(val.day)
-        return MortgageCustomer.STATUS_ACTIVE
+        return STATUS_ACTIVE
     if isinstance(val, (int, float)):
         return int(val)
     text = str(val).strip().lower()
     if text in {'2', 'closed', 'close'}:
-        return MortgageCustomer.STATUS_CLOSED
+        return STATUS_CLOSED
     if text in {'3', 'restructured', 'restructure'}:
-        return MortgageCustomer.STATUS_RESTRUCTURED
-    return MortgageCustomer.STATUS_ACTIVE
+        return STATUS_RESTRUCTURED
+    return STATUS_ACTIVE
 
 
 def _parse_npl_flag(val: Any) -> bool:
@@ -83,11 +87,7 @@ def _parse_npl_flag(val: Any) -> bool:
 
 
 def _status_label(code: int) -> str:
-    return {
-        MortgageCustomer.STATUS_ACTIVE: 'Active',
-        MortgageCustomer.STATUS_CLOSED: 'Closed',
-        MortgageCustomer.STATUS_RESTRUCTURED: 'Restructured',
-    }.get(int(code), 'Active')
+    return STATUS_LABELS.get(int(code), 'Active')
 
 
 def _enrich_dataframe(df: pd.DataFrame) -> pd.DataFrame:
@@ -106,7 +106,7 @@ def _enrich_dataframe(df: pd.DataFrame) -> pd.DataFrame:
 
 def load_mortgage_df_from_excel(excel_path: Path | None = None) -> pd.DataFrame:
     """Read Dummy_Customers from Excel and normalize all columns."""
-    path = Path(excel_path or settings.MORTGAGE_EXCEL_PATH).expanduser()
+    path = Path(excel_path or config.MORTGAGE_EXCEL_PATH).expanduser()
     if not path.exists():
         raise FileNotFoundError(f'Mortgage Excel file not found: {path}')
 
@@ -177,48 +177,38 @@ def load_mortgage_df_from_excel(excel_path: Path | None = None) -> pd.DataFrame:
 
 
 def load_mortgage_df_from_db() -> pd.DataFrame:
-    """Load MortgageCustomer rows from PostgreSQL/SQLite via Django ORM."""
-    qs = MortgageCustomer.objects.values(
-        'account_no', 'customer_cif', 'customer_name', 'facility_id',
-        'branch_code', 'branch_name', 'region', 'primary_secondary',
-        'sales_rcs', 'sales_branch_rcs', 'parking_branch_rcs',
-        'referal', 'developer_agent_name', 'developer_category',
-        'periode_audit', 'updated_dpd', 'product_id', 'product_description',
-        'sbu_code', 'sbu_name', 'kolektibilitas', 'days_past_due',
-        'original_balance_idr', 'balance_idr', 'release_amount',
-        'open_date', 'maturity_date', 'paid_off_date', 'system_date',
-        'status', 'npl_flag', 'cbp_flag', 'interest_rate',
-        'facility_purpose', 'current_application_status',
-        'ltv', 'interest_rate_pricing', 'interest_rate_flag',
-    )
-    rows = list(qs)
+    """Load MortgageCustomer rows from PostgreSQL/SQLite."""
+    cols = [c for c in MortgageCustomer.__table__.columns if c.name not in {'id', 'created_at', 'updated_at'}]
+    with SessionLocal() as session:
+        rows = session.execute(select(*cols)).mappings().all()
     if not rows:
         return pd.DataFrame()
-    df = pd.DataFrame(rows).rename(columns={
-        'days_past_due': 'dpd',
-        'original_balance_idr': 'plafon',
-        'balance_idr': 'os',
-        'npl_flag': 'npl',
-    })
+    df = pd.DataFrame(rows).rename(columns=DF_COLUMNS)
     df['interest_rate'] = df['interest_rate'].astype(float)
     return _enrich_dataframe(df)
 
 
+def db_row_count() -> int | None:
+    """Rows in mortgage_customers, or None when the database cannot be reached."""
+    try:
+        with SessionLocal() as session:
+            return session.scalar(select(func.count()).select_from(MortgageCustomer))
+    except Exception:  # noqa: BLE001  table missing / server down
+        return None
+
+
 def get_mortgage_dataframe() -> tuple[pd.DataFrame, str, str]:
-    """Return (dataframe, source_mode, source_label) based on settings.DATA_SOURCE."""
-    mode = settings.DATA_SOURCE
+    """Return (dataframe, source_mode, source_label) based on config.DATA_SOURCE."""
+    mode = config.DATA_SOURCE
     if mode == 'db':
         df = load_mortgage_df_from_db()
         if df.empty:
             raise RuntimeError('DATA_SOURCE=db but mortgage_customers table is empty. Run import_mortgage_excel first.')
-        return df, 'db', f'Database ({settings.DB_ENGINE})'
+        return df, 'db', f'Database ({config.DB_ENGINE})'
 
     if mode == 'auto':
-        try:
-            if MortgageCustomer.objects.exists():
-                return load_mortgage_df_from_db(), 'db', f'Database ({settings.DB_ENGINE})'
-        except Exception:
-            pass
+        if db_row_count():
+            return load_mortgage_df_from_db(), 'db', f'Database ({config.DB_ENGINE})'
 
-    path = Path(settings.MORTGAGE_EXCEL_PATH).expanduser()
+    path = Path(config.MORTGAGE_EXCEL_PATH).expanduser()
     return load_mortgage_df_from_excel(path), 'excel', path.name

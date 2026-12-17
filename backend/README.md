@@ -1,55 +1,77 @@
-# One RM Analytics & Consumer Lending — Django Backend
+# One RM Analytics & Consumer Lending — Backend (FastAPI)
 
-Backend REST API berbasis Python Django + Django REST Framework untuk dashboard **One RM Analytics**, **Consumer Lending (KPR Audit & Collection, WCL, Personal Loan)**, dan **CA Platform (ER Dashboard)**.
+Backend REST API berbasis **FastAPI** untuk dashboard **One RM Analytics**, **Consumer Lending (KPR Audit & Collection, WCL, Personal Loan)**, dan **CA Platform (ER Dashboard)**.
 
-Saat ini berjalan langsung membaca dummy dataset Excel (`OCTOBank_Mortgage_Dummy_Customers_10000.xlsx`) dan sudah siap bermigrasi ke **PostgreSQL** kapan saja melalui konfigurasi `.env` + Django ORM + management command import.
+Saat ini membaca dataset dummy Excel di `data/`, dan bisa pindah ke **PostgreSQL** kapan saja lewat `.env` + import Excel ke database.
 
 ## Struktur Direktori
-- `config/`: konfigurasi Django (`settings.py`, `urls.py`, switch SQLite/PostgreSQL).
-- `mortgage/`:
-  - `models.py`: model `MortgageCustomer` (skema PostgreSQL-ready untuk seluruh 35 kolom Excel).
-  - `services/excel_loader.py`: reader & normalizer Excel (menangani format tanggal serial Excel `Open_Date`, format tanggal pada `Status` & `NPL FLAG`) + loader ORM DB.
-  - `services/analytics.py`: agregasi KPI, grafik, tabel, dan drill-down sesuai layout halaman frontend.
-  - `management/commands/import_mortgage_excel.py`: importer batch dari Excel ke SQLite/PostgreSQL.
-  - `views.py` & `urls.py`: REST API endpoints (`/api/v1/...`).
 
-## Setup & Menjalankan Server (Mode Excel - Saat Ini)
+```
+backend/
+├── app/
+│   ├── main.py              # aplikasi FastAPI: /, /api/health, router
+│   ├── core/                # config.py (env / .env), db.py (SQLAlchemy engine & session)
+│   ├── mortgage/            # /api/v1/...
+│   │   ├── models.py        # tabel mortgage_customers (SQLAlchemy)
+│   │   ├── loader.py        # baca & normalisasi Excel / database
+│   │   ├── analytics.py     # agregasi KPI, grafik, tabel per halaman frontend
+│   │   ├── router.py        # endpoint /api/v1/...
+│   │   └── import_excel.py  # import Excel -> database
+│   └── onerm/               # /api/onerm/... (One RM Analytics, Excel atau SQL Server)
+├── scripts/                 # build_*_data.py: membuat file data dashboard di frontend/src/features/*/data/
+├── data/                    # file Excel sumber
+├── sql/                     # schema.sql (DDL mortgage_customers), onerm_view_template.sql
+├── tests/                   # pytest
+└── docker-compose.yml       # PostgreSQL + pgAdmin
+```
+
+## Setup & Menjalankan Server (Mode Excel)
 
 ```bash
 cd backend
-cp .env.example .env
-source .venv/bin/activate
-python manage.py migrate
-python manage.py runserver 8000
+py -m pip install --user -r requirements.txt
+copy .env.example .env        # opsional
+py -m uvicorn app.main:app --port 8000 --reload
 ```
 
+Atau dari folder `frontend`: `npm run api`.
+Dokumentasi interaktif (Swagger): http://localhost:8000/docs
+
 ## Endpoint API Utama
-- `GET /api/health/` — status server, DB engine, dan status file Excel
+- `GET /api/health/` — status server, sumber data, DB engine, status file Excel
 - `GET /api/v1/consumer-lending/overview/?region=Jakarta` — Main Menu, Region Selection, Regional Dashboard, Product Selection, Mortgage Slide View
 - `GET /api/v1/kpr/dashboard/?region=All%20regions` — KPR Portfolio Audit & KPR Collection Monitoring
-- `GET /api/v1/rm/analytics/?area=All%20areas` — One RM Analytics (Region list & Opportunity cockpit)
-- `GET /api/v1/rm/performance/?area=All%20areas` — One RM Performance (Quantity vs Quality scatter & peer benchmark)
+- `GET /api/v1/rm/analytics/?area=All%20areas` — One RM region list & opportunity cockpit
+- `GET /api/v1/rm/performance/?area=All%20areas` — One RM Performance (scatter & peer benchmark)
 - `GET /api/v1/wcl/dashboard/` — Wealth Credit Line Audit
 - `GET /api/v1/er/dashboard/` — CA Platform ER Dashboard
-- `GET /api/v1/mortgage/filters/` — Daftar opsi filter (region, branch, product, sales RCS, referal)
-- `GET /api/v1/mortgage/customers/?region=Jakarta&npl=true&search=...&page=1` — Daftar detail nasabah/fasilitas (paginated)
-- `GET /api/v1/mortgage/customers/<account_no>/` — Detail satu rekening
+- `GET /api/v1/mortgage/filters/` — opsi filter (region, branch, product, sales RCS, referal)
+- `GET /api/v1/mortgage/customers/?region=Jakarta&npl=true&search=...&page=1` — daftar nasabah/fasilitas (paginated)
+- `GET /api/v1/mortgage/customers/<account_no>/` — detail satu rekening
+- `GET /api/onerm/regions`, `/api/onerm/er`, `/api/onerm/accounts?region=...`, `POST /api/onerm/refresh` — One RM Analytics (lihat `docs/SQL_CONNECTION.md`)
 
-## Migrasi ke PostgreSQL (Kedepannya)
-1. Siapkan database PostgreSQL (misal `createdb one_rm`).
+## Migrasi ke PostgreSQL
+1. Jalankan PostgreSQL, misalnya `docker compose up -d` (pakai default di `docker-compose.yml`).
 2. Ubah `backend/.env`:
    ```env
    DB_ENGINE=postgresql
-   DB_NAME=one_rm
-   DB_USER=postgres
-   DB_PASSWORD=your_password
+   DB_NAME=onerm
+   DB_USER=onerm_user
+   DB_PASSWORD=onerm_password
    DB_HOST=localhost
    DB_PORT=5432
    DATA_SOURCE=db
    ```
-3. Jalankan migrasi skema & import data Excel ke PostgreSQL:
+3. Buat tabel & import Excel:
    ```bash
-   python manage.py migrate
-   python manage.py import_mortgage_excel --truncate
+   py -m app.mortgage.import_excel --truncate
    ```
-4. Semua endpoint API otomatis membaca dari PostgreSQL tanpa mengubah kode frontend.
+   (tabel dibuat otomatis bila belum ada; `sql/schema.sql` berisi DDL yang sama untuk DBA)
+4. Semua endpoint `/api/v1/...` otomatis membaca dari PostgreSQL tanpa mengubah frontend.
+
+## Test
+
+```bash
+cd backend
+py -m pytest tests -q
+```

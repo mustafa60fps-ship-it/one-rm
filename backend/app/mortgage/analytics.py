@@ -7,10 +7,10 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from django.conf import settings
 
-from mortgage.models import MortgageCustomer
-from mortgage.services.excel_loader import REGIONS_ORDER, get_mortgage_dataframe
+from app.core import config
+from app.mortgage.loader import REGIONS_ORDER, get_mortgage_dataframe
+from app.mortgage.models import STATUS_CLOSED, STATUS_RESTRUCTURED
 
 B = 1e9
 T = 1e12
@@ -57,7 +57,7 @@ def _ordered_regions(df: pd.DataFrame) -> list[str]:
 
 def _build_kpr_view(all_df: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, Any]:
     """Build KPR Audit + KPR Collection payload for one slice (All regions or single region)."""
-    open_book = all_df[all_df['status'] != MortgageCustomer.STATUS_CLOSED].copy()
+    open_book = all_df[all_df['status'] != STATUS_CLOSED].copy()
     os_total = float(open_book['os'].sum())
     open_book['bucket'] = open_book['dpd'].map(_dpd_bucket)
 
@@ -179,7 +179,7 @@ def _build_kpr_view(all_df: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, Any]
     lm_ly = float(month_book.get(last_m - 12, 0))
 
     early_payoff = all_df[
-        (all_df['status'] == MortgageCustomer.STATUS_CLOSED)
+        (all_df['status'] == STATUS_CLOSED)
         & all_df['paid_off_date'].notna()
         & (all_df['paid_off_date'] < all_df['maturity_date'])
     ]
@@ -302,7 +302,7 @@ def _build_kpr_view(all_df: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, Any]
     if vint_segs:
         segments.append(vint_segs[0])
 
-    rs = open_book[open_book['status'] == MortgageCustomer.STATUS_RESTRUCTURED]
+    rs = open_book[open_book['status'] == STATUS_RESTRUCTURED]
     restr_by_product = []
     for name, g in rs.groupby('product_description'):
         restr_by_product.append({
@@ -391,7 +391,7 @@ def build_rm_performance(area: str | None = None, min_accounts: int = 5) -> dict
         for code, g in sub.groupby('sales_rcs'):
             if len(g) < min_accounts:
                 continue
-            op = g[g['status'] != MortgageCustomer.STATUS_CLOSED]
+            op = g[g['status'] != STATUS_CLOSED]
             os_val = float(op['os'].sum())
             rows.append({
                 'code': str(code),
@@ -432,7 +432,7 @@ def build_rm_performance(area: str | None = None, min_accounts: int = 5) -> dict
 
 def _build_rm_area_analytics(sub: pd.DataFrame) -> dict[str, Any]:
     """Derive RM Opportunity Cockpit metrics & actions from real customer rows."""
-    open_book = sub[sub['status'] != MortgageCustomer.STATUS_CLOSED]
+    open_book = sub[sub['status'] != STATUS_CLOSED]
     total_accounts = int(len(open_book))
 
     # Actionable signals derived from customer portfolio attributes
@@ -504,7 +504,7 @@ def build_rm_analytics(area: str | None = None) -> dict[str, Any]:
     region_list = []
     for r in regions_ordered:
         sub = df[df['region'] == r]
-        open_sub = sub[sub['status'] != MortgageCustomer.STATUS_CLOSED]
+        open_sub = sub[sub['status'] != STATUS_CLOSED]
         arrears_sub = open_sub[open_sub['dpd'] >= 1]
         issues = int(len(arrears_sub))
         issue_rate = issues / len(open_sub) if len(open_sub) else 0.0
@@ -543,7 +543,7 @@ def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]
     """Build data for Main Menu, Region Selection, Regional Dashboard, Product Selection, and Mortgage Slide."""
     df, source_mode, source_label = get_mortgage_dataframe()
     as_of = pd.Timestamp(df['system_date'].max())
-    open_all = df[df['status'] != MortgageCustomer.STATUS_CLOSED]
+    open_all = df[df['status'] != STATUS_CLOSED]
     total_os = float(open_all['os'].sum())
     regions_ordered = _ordered_regions(df)
 
@@ -562,7 +562,7 @@ def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]
 
     target_region = region if region and region in regions_ordered else regions_ordered[0]
     reg_df = df[df['region'] == target_region]
-    reg_open = reg_df[reg_df['status'] != MortgageCustomer.STATUS_CLOSED]
+    reg_open = reg_df[reg_df['status'] != STATUS_CLOSED]
     reg_os = float(reg_open['os'].sum())
     reg_npl = _pct(reg_open.loc[reg_open['npl'], 'os'].sum(), reg_os)
 
@@ -690,7 +690,7 @@ def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]
             'kpis': [
                 {'label': 'Outstanding balance', 'value': f'Rp {_tr(reg_os):.2f} T', 'note': f'{_pct(reg_os, total_os):.1f}% of bank', 'color': 'red'},
                 {'label': 'YTD bookings', 'value': f'Rp {_bn(ytd_reg["plafon"].sum()):.1f} B', 'note': f'{len(ytd_reg):,} accounts', 'color': 'navy'},
-                {'label': 'Open accounts', 'value': f'{len(reg_open):,}', 'note': f'{int((reg_df["status"] == MortgageCustomer.STATUS_CLOSED).sum()):,} closed', 'color': 'green'},
+                {'label': 'Open accounts', 'value': f'{len(reg_open):,}', 'note': f'{int((reg_df["status"] == STATUS_CLOSED).sum()):,} closed', 'color': 'green'},
                 {'label': 'NPL ratio', 'value': f'{reg_npl:.2f}%', 'note': 'DPD > 90', 'color': 'orange'},
                 {'label': 'Average tenor', 'value': f'{reg_open["tenure_years"].mean():.1f} yrs', 'note': 'Open book', 'color': 'green'},
             ],
@@ -704,7 +704,7 @@ def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]
 
 
 def _read_js_export_json(file_path: Path, var_name: str) -> dict[str, Any] | None:
-    """Safely parse generated JS data files (src/erData.js, src/wclData.js) without executing JS."""
+    """Safely parse generated JS data files (erData.ts, wclData.ts in the frontend) without executing JS."""
     if not file_path.exists():
         return None
     raw = file_path.read_text(encoding='utf-8')
@@ -715,8 +715,8 @@ def _read_js_export_json(file_path: Path, var_name: str) -> dict[str, Any] | Non
 
 
 def build_wcl_dashboard(region: str | None = None) -> dict[str, Any]:
-    """Serve Wealth Credit Line audit payload from wclData.js (or WCL Excel)."""
-    js_path = settings.PROJECT_ROOT / 'src' / 'wclData.js'
+    """Serve Wealth Credit Line audit payload from the generated wclData.ts."""
+    js_path = config.WCL_DATA_FILE
     payload = _read_js_export_json(js_path, 'wclData')
     if payload is None:
         return {'available': False, 'detail': 'WCL data not generated yet.'}
@@ -729,8 +729,8 @@ def build_wcl_dashboard(region: str | None = None) -> dict[str, Any]:
 
 
 def build_er_dashboard() -> dict[str, Any]:
-    """Serve CA Platform ER Dashboard payload from src/erData.js until DB table is connected."""
-    js_path = settings.PROJECT_ROOT / 'src' / 'erData.js'
+    """Serve CA Platform ER Dashboard payload from the generated erData.ts until DB table is connected."""
+    js_path = config.ER_DATA_FILE
     payload = _read_js_export_json(js_path, 'erData')
     if payload is None:
         return {'available': False, 'quarters': [], 'currentQuarter': '', 'ers': []}
