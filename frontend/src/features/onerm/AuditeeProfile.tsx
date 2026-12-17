@@ -1,11 +1,11 @@
 // One RM Analytics: "Auditee Profile" tab.
 // Sections: CIF Breakdown, Property Breakdown, Condition Breakdown, Sales Performance, Booking Trend (As of),
 // Monthly Booking Trend. Every figure is calculated from the One RM dataset
-// (rmAccounts.js <- rmSampleData.js <- scripts/build_onerm_data.py).
+// (accounts.ts <- data/rmSampleData.ts <- backend/scripts/build_onerm_data.py).
 // Amounts are shown in Rp Mio (million). Anything the dataset does not have is shown as "Not in data".
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { SAMPLE_META } from './data/rmSampleData';
-import { ACCOUNTS, PRODUCTS } from './accounts';
+import { ACCOUNTS, PRODUCTS, type Account } from './accounts';
 import { ONERM } from './data/rmRegionData';
 
 const M = SAMPLE_META;
@@ -29,14 +29,16 @@ const DPD_ORDER = ['Current', '1-30', '31-60', '61-90', '91-120', '121-180', '>1
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const TOP_N = 10;
 
-const mio = (jt) => Math.round(jt).toLocaleString('en-US');
-const num = (n) => n.toLocaleString('en-US');
-const pct = (a, b) => (b ? `${((a / b) * 100).toFixed(2)}%` : '-');
-const inPeriod = (a) => a.openDate >= M.auditFrom && a.openDate <= M.auditTo;
-const afterCode = (s) => (s && s.includes(' - ') ? s.slice(s.indexOf(' - ') + 3) : s); // "S33132 - Fitri" -> "Fitri"
+const mio = (jt: number) => Math.round(jt).toLocaleString('en-US');
+const num = (n: number) => n.toLocaleString('en-US');
+const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(2)}%` : '-');
+const inPeriod = (a: Account) => a.openDate >= M.auditFrom && a.openDate <= M.auditTo;
+const afterCode = (s: string) => (s && s.includes(' - ') ? s.slice(s.indexOf(' - ') + 3) : s); // "S33132 - Fitri" -> "Fitri"
 
 // Totals for a group of accounts
-function agg(list) {
+interface Totals { accounts: number; plafond: number; os: number; nplOs: number; nplAccounts: number }
+
+function agg(list: Account[]): Totals {
   let plafond = 0;
   let os = 0;
   let nplOs = 0;
@@ -52,20 +54,26 @@ function agg(list) {
   return { accounts: list.length, plafond, os, nplOs, nplAccounts };
 }
 
-function groupBy(list, key) {
-  const m = new Map();
+type GroupKey = string | number;
+interface Group<K extends GroupKey = string> extends Totals { key: K; first: Account }
+
+// key: an Account field (string values) or a function returning the group key
+function groupBy<K extends GroupKey = string>(list: Account[], key: keyof Account | ((a: Account) => K)): Group<K>[] {
+  const m = new Map<K, Account[]>();
   list.forEach((a) => {
-    const k = typeof key === 'function' ? key(a) : a[key];
+    const k = (typeof key === 'function' ? key(a) : a[key]) as K;
     if (!m.has(k)) m.set(k, []);
-    m.get(k).push(a);
+    m.get(k)!.push(a);
   });
   return [...m.entries()].map(([k, v]) => ({ key: k, first: v[0], ...agg(v) }));
 }
 
 /* ---------- slicers ---------- */
 
-function ChipSlicer({ title, options, value, onChange, note }) {
-  const toggle = (o) => onChange(value.includes(o) ? value.filter((v) => v !== o) : [...value, o]);
+function ChipSlicer({ title, options, value, onChange, note }: {
+  title: string; options: string[]; value: string[]; onChange: (v: string[]) => void; note?: ReactNode;
+}) {
+  const toggle = (o: string) => onChange(value.includes(o) ? value.filter((v) => v !== o) : [...value, o]);
   return (
     <div className="ap-slicer">
       <div className="ap-slicer-head">
@@ -84,7 +92,9 @@ function ChipSlicer({ title, options, value, onChange, note }) {
   );
 }
 
-function PeriodSlicer({ value, onChange }) {
+type Period = 'asof' | 'audit';
+
+function PeriodSlicer({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   return (
     <div className="ap-slicer ap-slicer-sm">
       <div className="ap-slicer-head"><span>Periode Audit / As of</span></div>
@@ -110,14 +120,16 @@ function BranchTypeNA() {
 }
 
 // One set of slicers per section (like the workbook): period (optional), product, city
-function useFilters(withPeriod) {
-  const [period, setPeriod] = useState('asof');
-  const [products, setProducts] = useState([]);
-  const [cities, setCities] = useState([]);
+type Filters = ReturnType<typeof useFilters>;
+
+function useFilters(withPeriod: boolean) {
+  const [period, setPeriod] = useState<Period>('asof');
+  const [products, setProducts] = useState<string[]>([]);
+  const [cities, setCities] = useState<string[]>([]);
   return { withPeriod, period, setPeriod, products, setProducts, cities, setCities };
 }
 
-function Slicers({ f, cityOptions }) {
+function Slicers({ f, cityOptions }: { f: Filters; cityOptions: string[] }) {
   const activeCities = f.cities.filter((c) => cityOptions.includes(c));
   return (
     <div className="ap-slicers">
@@ -130,7 +142,7 @@ function Slicers({ f, cityOptions }) {
 }
 
 // basis: 'asof' | 'audit' | undefined (= the section's own period slicer)
-function applyFilters(list, f, cityOptions, basis) {
+function applyFilters(list: Account[], f: Filters, cityOptions: string[], basis?: Period) {
   const b = basis || f.period;
   const activeCities = f.cities.filter((c) => cityOptions.includes(c)); // a city picked for another Area is ignored
   return list.filter(
@@ -140,15 +152,17 @@ function applyFilters(list, f, cityOptions, basis) {
   );
 }
 
-function filterText(f, cityOptions) {
+function filterText(f: Filters, cityOptions: string[]) {
   const c = f.cities.filter((x) => cityOptions.includes(x));
-  const parts = [];
+  const parts: string[] = [];
   if (c.length) parts.push(c.length > 3 ? `${c.length} cities` : c.join(', '));
   if (f.products.length) parts.push(`${f.products.length} product${f.products.length > 1 ? 's' : ''}`);
   return parts.length ? ` • ${parts.join(' • ')}` : '';
 }
 
-function Legend({ series, extra }) {
+interface Series { name: string; color: string }
+
+function Legend({ series, extra }: { series: Series[]; extra?: ReactNode }) {
   return (
     <ul className="ap-legend">
       {series.map((s) => <li key={s.name}><i style={{ background: s.color }} />{s.name}</li>)}
@@ -162,7 +176,13 @@ function Legend({ series, extra }) {
 // Vertical grouped bars: groups = [{ label, accounts, values: [..] }], series = [{ name, color }]
 // width = the viewBox width; use about the card's real width so text stays at its normal size
 // fmt / tip format the values (default Rp Mio); showCount=false hides the "n acct" line
-function GroupedBars({ groups, series, height = 240, labelWidth = 0, width = 1000, fmt = mio, tip, showCount = true }) {
+interface BarGroup { label: string; accounts: number; values: number[] }
+type Tip = (g: BarGroup, s: Series, v: number) => string;
+
+function GroupedBars({ groups, series, height = 240, labelWidth = 0, width = 1000, fmt = mio, tip, showCount = true }: {
+  groups: BarGroup[]; series: Series[]; height?: number; labelWidth?: number; width?: number;
+  fmt?: (v: number) => string; tip?: Tip; showCount?: boolean;
+}) {
   const W = Math.max(width, groups.length * (series.length * 30 + 30));
   const top = 22;
   const bottom = (labelWidth ? 56 : 42) - (showCount ? 0 : 14);
@@ -170,8 +190,8 @@ function GroupedBars({ groups, series, height = 240, labelWidth = 0, width = 100
   const max = Math.max(1, ...groups.flatMap((g) => g.values));
   const slot = W / Math.max(1, groups.length);
   const barW = Math.min(46, (slot * 0.78) / series.length - 4);
-  const y = (v) => top + plotH - (v / max) * plotH;
-  const tipText = tip || ((g, s, v) => `${g.label} • ${s.name}: Rp ${mio(v)} Mio • ${num(g.accounts)} account${g.accounts === 1 ? '' : 's'}`);
+  const y = (v: number) => top + plotH - (v / max) * plotH;
+  const tipText: Tip = tip || ((g, s, v) => `${g.label} • ${s.name}: Rp ${mio(v)} Mio • ${num(g.accounts)} account${g.accounts === 1 ? '' : 's'}`);
   return (
     <svg viewBox={`0 0 ${W} ${height}`} className="ap-svg" role="img" aria-label="Bar chart">
       <line x1="0" x2={W} y1={top + plotH} y2={top + plotH} stroke="#d8d2cb" />
@@ -222,7 +242,7 @@ function GroupedBars({ groups, series, height = 240, labelWidth = 0, width = 100
 }
 
 // Horizontal paired bars (Plafond + Outstanding) for City and Branch
-function PairBars({ rows }) {
+function PairBars({ rows }: { rows: Group[] }) {
   const max = Math.max(1, ...rows.map((r) => r.plafond));
   return (
     <div className="ap-hbars">
@@ -243,7 +263,11 @@ function PairBars({ rows }) {
 }
 
 // Horizontal single bars: rows = [{ key, label, sub, value, tip }]
-function HBars({ rows, fmt = mio, color = PLAFOND, labelWidth = 150 }) {
+interface HBarRow { key?: GroupKey; label: string; sub?: ReactNode; value: number; tip?: string }
+
+function HBars({ rows, fmt = mio, color = PLAFOND, labelWidth = 150 }: {
+  rows: HBarRow[]; fmt?: (v: number) => string; color?: string; labelWidth?: number;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   if (!rows.length) return <p className="ap-empty">No accounts in this selection.</p>;
   return (
@@ -262,7 +286,7 @@ function HBars({ rows, fmt = mio, color = PLAFOND, labelWidth = 150 }) {
 }
 
 // Donut: share of NPL outstanding in total outstanding
-function NplDonut({ npl, total }) {
+function NplDonut({ npl, total }: { npl: number; total: number }) {
   const share = total ? npl / total : 0;
   const R = 70;
   const C = 2 * Math.PI * R;
@@ -286,7 +310,9 @@ function NplDonut({ npl, total }) {
   );
 }
 
-function Card({ title, sub, children, footnote, aside }) {
+function Card({ title, sub, children, footnote, aside }: {
+  title: ReactNode; sub?: ReactNode; children?: ReactNode; footnote?: ReactNode; aside?: ReactNode;
+}) {
   return (
     <div className="ap-card">
       <div className="ap-card-head">
@@ -302,7 +328,7 @@ function Card({ title, sub, children, footnote, aside }) {
   );
 }
 
-function StatBox({ value, label, na }) {
+function StatBox({ value, label, na }: { value: ReactNode; label: ReactNode; na?: boolean }) {
   return (
     <div className={'ap-stat' + (na ? ' is-na' : '')}>
       <b>{value}</b>
@@ -312,7 +338,7 @@ function StatBox({ value, label, na }) {
 }
 
 // Product table used by both booking trend sections
-function ProductTable({ list }) {
+function ProductTable({ list }: { list: Account[] }) {
   const rows = groupBy(list, 'product').sort((x, y) => y.plafond - x.plafond);
   const tot = agg(list);
   if (!rows.length) return <p className="ap-empty">No accounts in this selection.</p>;
@@ -360,7 +386,7 @@ function ProductTable({ list }) {
 }
 
 // "Total <area>" next to "Selected (Filter)"
-function TotalVsSelected({ scope, total, sel }) {
+function TotalVsSelected({ scope, total, sel }: { scope: string; total: Totals; sel: Totals }) {
   const rows = [
     ['Plafond', `${mio(total.plafond)} Mio`, `${mio(sel.plafond)} Mio`, pct(sel.plafond, total.plafond)],
     ['Outstanding', `${mio(total.os)} Mio`, `${mio(sel.os)} Mio`, pct(sel.os, total.os)],
@@ -386,12 +412,12 @@ function TotalVsSelected({ scope, total, sel }) {
 }
 
 const PO_SERIES = [{ name: 'Plafond', color: PLAFOND }, { name: 'Outstanding', color: OUTSTANDING }];
-const countFmt = (v) => num(v);
-const countTip = (g, s, v) => `${g.label}: ${num(v)} account${v === 1 ? '' : 's'}`;
+const countFmt = (v: number) => num(v);
+const countTip: Tip = (g, _s, v) => `${g.label}: ${num(v)} account${v === 1 ? '' : 's'}`;
 
 /* ---------- the tab ---------- */
 
-export function AuditeeProfile({ region }) {
+export function AuditeeProfile({ region }: { region: string }) {
   const wholeBank = region === 'All areas';
   const scope = wholeBank ? 'All areas' : region;
   const inArea = useMemo(() => ACCOUNTS.filter((a) => wholeBank || a.region === region), [region, wholeBank]);
@@ -422,7 +448,7 @@ export function AuditeeProfile({ region }) {
     label: t.label,
     value: cifWithOs.filter((g) => g.os >= t.lo && g.os < t.hi).length,
   }));
-  const rateGroups = groupBy(cifBase.filter((a) => a.rate != null), (a) => Math.floor(a.rate)).sort((x, y) => x.key - y.key)
+  const rateGroups = groupBy(cifBase.filter((a) => a.rate != null), (a) => Math.floor(a.rate!)).sort((x, y) => Number(x.key) - Number(y.key))
     .map((g) => ({ key: g.key, label: `${g.key}%`, value: g.accounts, tip: `${g.key}.00% to ${g.key}.99%: ${num(g.accounts)} accounts` }));
   const noRate = cifBase.filter((a) => a.rate == null).length;
 
@@ -466,7 +492,7 @@ export function AuditeeProfile({ region }) {
       value: g.os,
       tip: `${g.key} | ${g.first.salesBranch}: Rp ${mio(g.os)} Mio`,
     }));
-  const partnerRows = (code) => groupBy(salesBase.filter((a) => a.referal.startsWith(code) && a.developer), 'developer')
+  const partnerRows = (code: string) => groupBy(salesBase.filter((a) => a.referal.startsWith(code) && a.developer), 'developer')
     .sort((x, y) => y.os - x.os)
     .map((g) => ({ key: g.key, label: g.key, sub: `${num(g.accounts)} acct`, value: g.os }));
   const agents = partnerRows('99 ');
@@ -478,7 +504,7 @@ export function AuditeeProfile({ region }) {
   const bookBase = applyFilters(inArea, fBook, cityOptions, 'asof');
   const firstYear = Math.min(2020, ...activeInArea.map((a) => +a.openDate.slice(0, 4)));
   const lastYear = Math.max(2021, ...activeInArea.map((a) => +a.openDate.slice(0, 4)));
-  const yearBuckets = [{ label: `${firstYear} - 2020`, test: (y) => y <= 2020 }];
+  const yearBuckets = [{ label: `${firstYear} - 2020`, test: (y: number) => y <= 2020 }];
   for (let y = 2021; y <= lastYear; y += 1) yearBuckets.push({ label: String(y), test: (v) => v === y });
   const yearly = yearBuckets.map((b) => {
     const g = agg(bookBase.filter((a) => b.test(+a.openDate.slice(0, 4))));
@@ -496,7 +522,7 @@ export function AuditeeProfile({ region }) {
     return { label: m.label, accounts: g.accounts, values: [g.plafond, g.os] };
   });
 
-  const periodText = (f) => (f.period === 'asof' ? `Active accounts at ${ONERM.systemDate}` : 'Accounts opened in the audit period');
+  const periodText = (f: Filters) => (f.period === 'asof' ? `Active accounts at ${ONERM.systemDate}` : 'Accounts opened in the audit period');
 
   return (
     <section className="rmer-section">

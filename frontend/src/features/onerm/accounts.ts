@@ -1,13 +1,25 @@
-// One RM accounts from the One RM dataset (rmSampleData.js, built by scripts/build_onerm_data.py),
+// One RM accounts from the One RM dataset (data/rmSampleData.ts, built by scripts/build_onerm_data.py),
 // decoded once and shared by the Sample and Auditee Profile tabs. '' / null = empty in the source.
 import { SAMPLE_META, SAMPLE_ROWS } from './data/rmSampleData';
 
-const M = SAMPLE_META;
-const L = M.lists;
-const F = Object.fromEntries(M.fields.map((f, i) => [f, i]));
-const pick = (list, i) => (i >= 0 ? list[i] : ''); // -1 = empty in the source
+export interface Account {
+  account: string; cif: string; name: string; region: string; city: string; branch: string; branchCode: string;
+  sales: string; product: string; purpose: string; kol: number; status: string; osJt: number; plafondJt: number;
+  openDate: string; dpd: number; parking: string; developer: string; devCategory: string; referal: string;
+  mismatch: boolean; samples: number; cbp: string; npl: boolean; primSec: string; propType: string;
+  ltv: number | null; rate: number | null; salesBranch: string; dpdBucket: string;
+}
 
-export const ACCOUNTS = SAMPLE_ROWS.map((r) => {
+const M = SAMPLE_META;
+const L: Record<string, string[]> = M.lists;
+const F: Record<string, number> = Object.fromEntries(M.fields.map((f, i) => [f, i]));
+const pick = (list: string[], i: number) => (i >= 0 ? list[i] : ''); // -1 = empty in the source
+
+// Rows are positional arrays of mixed cells (see SAMPLE_META.fields), so they are read untyped here once.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const ROWS = SAMPLE_ROWS as any[][];
+
+export const ACCOUNTS: Account[] = ROWS.map((r) => {
   const b = M.branches[r[F.branch]];
   return {
     account: r[F.account],

@@ -31,7 +31,7 @@ export function Page({ title, subtitle, backLabel, onBack, children }: {
           )}
         </div>
         {children}
-        <p className="footnote">Connected to Django Analytics API</p>
+        <p className="footnote">Connected to the Analytics API</p>
       </div>
     </div>
   );
@@ -39,7 +39,9 @@ export function Page({ title, subtitle, backLabel, onBack, children }: {
 
 /* ---------- API loading / error notice ---------- */
 
-export function ApiNotice({ loading, error, onRetry, source, sourceMode }) {
+export function ApiNotice({ loading, error, onRetry, source, sourceMode }: {
+  loading?: boolean; error?: string | null; onRetry?: () => void; source?: string; sourceMode?: string;
+}) {
   if (error) {
     return (
       <div className="api-banner api-banner-error" role="alert">
@@ -259,7 +261,9 @@ export function Donut({ items, centerValue, centerLabel }: { items: ValueItem[];
 
 /* ---------- Ranked action list ---------- */
 
-export function ActionList({ items }: { items: { title: string; sub: ReactNode; value?: ReactNode }[] }) {
+export interface ActionItem { title: string; sub: ReactNode; value?: ReactNode }
+
+export function ActionList({ items }: { items: ActionItem[] }) {
   return (
     <ol className="actions">
       {items.map((a, idx) => (

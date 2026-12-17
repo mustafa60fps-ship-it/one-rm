@@ -1,13 +1,13 @@
 // One RM Analytics: "Sample" tab.
 // Auditors pick and track the mortgage accounts to check: filter by location, people, risk, value and time,
 // cap the sample per branch and per sales, set the check status of each account, and download the list as Excel.
-// Data: rmSampleData.js, built by scripts/build_onerm_data.py from the One RM dataset only (no invented values).
+// Data: data/rmSampleData.ts, built by backend/scripts/build_onerm_data.py from the One RM dataset only (no invented values).
 // Figures the dataset does not have are shown as "Not in data" (e.g. a product vs purpose mismatch flag).
 // Check status per account is kept in this browser only (localStorage) in the mock-up.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SAMPLE_META } from './data/rmSampleData';
-import { ACCOUNTS } from './accounts';
-import { downloadXlsx } from '../../lib/xlsxWriter';
+import { ACCOUNTS, type Account } from './accounts';
+import { downloadXlsx, type CellValue, type XlsxColumn } from '../../lib/xlsxWriter';
 
 const M = SAMPLE_META;
 
@@ -15,9 +15,9 @@ const KOL_OPTIONS = ['Kol 1', 'Kol 2', 'Kol 3', 'Kol 4', 'Kol 5'];
 const ACCOUNT_STATUS = M.statuses; // only the statuses present in the source (Status 1 = Aktif, 2 = Lunas)
 const MISMATCH = M.mismatchAvailable; // false: the source has no product vs purpose mismatch flag
 const BUCKETS = [
-  { id: 'lt500', label: '< Rp 500 Jt', test: (os) => os < 500 },
-  { id: '500to1m', label: 'Rp 500 Jt - 1 M', test: (os) => os >= 500 && os <= 1000 },
-  { id: 'gt1m', label: '> Rp 1 M', test: (os) => os > 1000 },
+  { id: 'lt500', label: '< Rp 500 Jt', test: (os: number) => os < 500 },
+  { id: '500to1m', label: 'Rp 500 Jt - 1 M', test: (os: number) => os >= 500 && os <= 1000 },
+  { id: 'gt1m', label: '> Rp 1 M', test: (os: number) => os > 1000 },
 ];
 const CHECK_STATUS = ['Belum Dicek', 'Sedang Dicek', 'Selesai', 'Ada Temuan'];
 const DONE = new Set(['Selesai', 'Ada Temuan']);
@@ -26,14 +26,14 @@ const SHOW_MAX = 300;
 
 /* ---------- number formats (Indonesian style) ---------- */
 
-const id1 = (v) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 });
-const rpJt = (jt) => `Rp ${Math.round(jt).toLocaleString('id-ID')} Jt`;
-const rpShort = (jt) => (jt >= 1000 ? `Rp ${id1(jt / 1000)} M` : `Rp ${id1(jt)} Jt`);
-const fmtDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+const id1 = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 1 });
+const rpJt = (jt: number) => `Rp ${Math.round(jt).toLocaleString('id-ID')} Jt`;
+const rpShort = (jt: number) => (jt >= 1000 ? `Rp ${id1(jt / 1000)} M` : `Rp ${id1(jt)} Jt`);
+const fmtDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
 /* ---------- accounts, decoded once (shared with the Auditee Profile tab) ---------- */
 
-const DETAIL = {
+const DETAIL: Record<string, (a: Account) => string> = {
   docAccuracy: (a) => a.purpose || 'Empty in source',
   highRisk: (a) => `DPD ${a.dpd}, Kol ${a.kol}`,
   prewash: (a) => `Parked at ${a.parking}`,
@@ -42,16 +42,18 @@ const DETAIL = {
 
 /* ---------- small UI pieces ---------- */
 
-function MultiSelect({ id, label, options, value, onChange, placeholder = 'All' }) {
+function MultiSelect({ id, label, options, value, onChange, placeholder = 'All' }: {
+  id: string; label: string; options: string[]; value: string[]; onChange: (v: string[]) => void; placeholder?: string;
+}) {
   const [open, setOpen] = useState(false);
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return undefined;
-    const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    const close = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
-  const toggle = (o) => onChange(value.includes(o) ? value.filter((v) => v !== o) : [...value, o]);
+  const toggle = (o: string) => onChange(value.includes(o) ? value.filter((v) => v !== o) : [...value, o]);
   const text = value.length === 0 ? placeholder : value.length === 1 ? value[0] : `${value.length} selected`;
   return (
     <div className="sf-field" ref={ref}>
@@ -80,10 +82,13 @@ function MultiSelect({ id, label, options, value, onChange, placeholder = 'All' 
   );
 }
 
-function useCheckStatus() {
-  const [map, setMap] = useState(() => {
+/** account number -> check status ('Belum Dicek' is not stored) */
+type CheckMap = Record<string, string>;
+
+function useCheckStatus(): [CheckMap, (account: string, status: string) => void] {
+  const [map, setMap] = useState<CheckMap>(() => {
     try {
-      return JSON.parse(window.localStorage.getItem(CHECK_KEY)) || {};
+      return JSON.parse(window.localStorage.getItem(CHECK_KEY) || 'null') || {};
     } catch {
       return {};
     }
@@ -95,7 +100,7 @@ function useCheckStatus() {
       /* storage blocked: statuses last until the page is closed */
     }
   }, [map]);
-  const set = (account, status) =>
+  const set = (account: string, status: string) =>
     setMap((prev) => {
       const next = { ...prev };
       if (status === 'Belum Dicek') delete next[account];
@@ -105,23 +110,28 @@ function useCheckStatus() {
   return [map, set];
 }
 
-const uniq = (arr) => [...new Set(arr)];
+const uniq = <T,>(arr: T[]) => [...new Set(arr)];
 
 /* ---------- the tab ---------- */
 
-const EMPTY = {
+interface Filters {
+  cities: string[]; branches: string[]; sales: string[]; kols: string[]; statuses: string[]; buckets: string[]; checks: string[];
+  from: string; to: string; mismatchOnly: boolean; search: string; branchLimit: string; salesLimit: string;
+}
+
+const EMPTY: Filters = {
   cities: [], branches: [], sales: [], kols: [], statuses: [], buckets: [], checks: [],
   from: M.auditFrom, to: M.auditTo, mismatchOnly: false, search: '', branchLimit: '', salesLimit: '',
 };
 
-export function SampleTab({ region, setRegion, regions }) {
+export function SampleTab({ region, setRegion, regions }: { region: string; setRegion: (r: string) => void; regions: string[] }) {
   const [typeId, setTypeId] = useState(M.types[0].id);
   const [f, setF] = useState(EMPTY);
   const [collapsed, setCollapsed] = useState(false);
   const [checks, setCheck] = useCheckStatus();
-  const set = (patch) => setF((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<Filters>) => setF((prev) => ({ ...prev, ...patch }));
 
-  const type = M.types.find((t) => t.id === typeId);
+  const type = M.types.find((t) => t.id === typeId) ?? M.types[0];
   const typeBit = 1 << M.types.indexOf(type);
   const wholeBank = region === 'All areas';
   const scope = wholeBank ? 'All regions' : region;
@@ -168,12 +178,12 @@ export function SampleTab({ region, setRegion, regions }) {
     );
     // Priority: mismatch first, then highest Kol, then largest outstanding
     // (mismatch is skipped while the source has no mismatch flag)
-    pool.sort((x, y) => (MISMATCH ? y.mismatch - x.mismatch : 0) || (y.kol - x.kol) || (y.osJt - x.osJt));
+    pool.sort((x, y) => (MISMATCH ? Number(y.mismatch) - Number(x.mismatch) : 0) || (y.kol - x.kol) || (y.osJt - x.osJt));
     const bl = parseInt(f.branchLimit, 10);
     const sl = parseInt(f.salesLimit, 10);
     if (!(bl > 0) && !(sl > 0)) return pool;
-    const perBranch = {};
-    const perSales = {};
+    const perBranch: Record<string, number> = {};
+    const perSales: Record<string, number> = {};
     return pool.filter((a) => {
       if (bl > 0 && (perBranch[a.branch] || 0) >= bl) return false;
       if (sl > 0 && (perSales[a.sales] || 0) >= sl) return false;
@@ -184,7 +194,7 @@ export function SampleTab({ region, setRegion, regions }) {
   }, [inArea, typeBit, f]);
 
   // View filters on top of the sample: check status and search
-  const statusOf = (a) => checks[a.account] || 'Belum Dicek';
+  const statusOf = (a: Account) => checks[a.account] || 'Belum Dicek';
   const q = f.search.trim().toLowerCase();
   const rows = sample.filter(
     (a) =>
@@ -219,7 +229,7 @@ export function SampleTab({ region, setRegion, regions }) {
   ];
 
   const exportExcel = () => {
-    const columns = [
+    const columns: XlsxColumn[] = [
       { header: 'No', width: 6 }, { header: 'Region', width: 22 }, { header: 'City', width: 12 },
       { header: 'Branch_Code', width: 11 }, { header: 'Branch_Name', width: 16 }, { header: 'Sales RCS', width: 18 },
       { header: 'Account_No', width: 22 }, { header: 'Customer_CIF', width: 15 }, { header: 'Customer_Name', width: 20 },
@@ -231,7 +241,7 @@ export function SampleTab({ region, setRegion, regions }) {
       { header: 'Validation (OK / Not OK)', width: 14, type: 'input', list: ['OK', 'Not OK'] },
       { header: 'Auditor note', width: 32, type: 'input' },
     ];
-    const data = rows.map((a, i) => [
+    const data: CellValue[][] = rows.map((a, i) => [
       i + 1, a.region, a.city, a.branchCode, a.branch, a.sales, a.account, a.cif, a.name, a.product, a.purpose,
       a.referal, a.kol, a.status, a.dpd, Math.round(a.plafondJt * 1e6), Math.round(a.osJt * 1e6), a.openDate,
       DETAIL[typeId](a), statusOf(a), '', '',

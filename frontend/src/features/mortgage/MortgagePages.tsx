@@ -1,5 +1,7 @@
 // Consumer Lending audit pages: KPR audit, KPR collection monitoring, Personal Loan audit.
 import { useState } from 'react';
+import type { Go, ScreenId, ScreenProps } from '../../types/navigation';
+import type { Heat } from '../../lib/format';
 import { Page, KpiRow, ApiNotice, COLORS } from '../../components/ui';
 import {
   Section, SubPanel, SampleTag, PageTabs, RegionSelect, StackedBar, VBars, TrackBars, DataTable, RollMatrix,
@@ -10,23 +12,24 @@ import { kprSample, plSample } from './data/sampleData';
 import { ExportButton, MortgageBulletin } from '../bulletin/Bulletin';
 
 // Values in reference units: 'OS (Rp T)' columns show trillions, 'Rp B' shows billions
-const osT = (b) => (b / 1000).toFixed(2);
-const BUCKET_LABEL = { '>90': '> 90 (NPL)' };
-const segLabel = (l) => l.replace('Channel: ', 'Channel ');
+const osT = (b: number) => (b / 1000).toFixed(2);
+const BUCKET_LABEL: Record<string, string> = { '>90': '> 90 (NPL)' };
+const segLabel = (l: string) => l.replace('Channel: ', 'Channel ');
 
-const yoyText = (v) => (v == null ? 'New' : `${v >= 0 ? '+' : ''}${pct(v, 1)}`);
-const yoyHeat = (v) => (v == null ? null : v >= 0 ? 'good' : 'bad');
+const yoyText = (v: number | null) => (v == null ? 'New' : `${v >= 0 ? '+' : ''}${pct(v, 1)}`);
+const yoyHeat = (v: number | null): Heat | null => (v == null ? null : v >= 0 ? 'good' : 'bad');
 
 const KOL_COLORS = ['#8cbf6b', '#e9b949', '#e58e3a', '#d4642f', '#a8322a'];
-const BUCKET_COLORS = { Current: '#8cbf6b', '1-30': '#e9b949', '31-60': '#e58e3a', '61-90': '#d4642f', '>90': '#a8322a' };
+const BUCKET_COLORS: Record<string, string> = { Current: '#8cbf6b', '1-30': '#e9b949', '31-60': '#e58e3a', '61-90': '#d4642f', '>90': '#a8322a' };
 
-export const KPR_TABS = [
+export const KPR_TABS: { screen: ScreenId; label: string }[] = [
   { screen: 'kprAudit', label: 'Audit dashboard' },
   { screen: 'kprCollection', label: 'Collection monitoring' },
   { screen: 'mortgage', label: 'Performance (slide view)' },
 ];
 
-function KprHeader({ go, active, kprData, kprRegion, setKprRegion }) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function KprHeader({ go, active, kprData, kprRegion, setKprRegion }: Pick<ScreenProps, 'go' | 'kprRegion' | 'setKprRegion'> & { active: ScreenId; kprData: any }) {
   const [bulletin, setBulletin] = useState(false);
   return (
     <>
@@ -48,7 +51,7 @@ function KprHeader({ go, active, kprData, kprRegion, setKprRegion }) {
 
 /* ================= KPR audit dashboard ================= */
 
-export function KprAudit({ go, kprRegion, setKprRegion }) {
+export function KprAudit({ go, kprRegion, setKprRegion }: ScreenProps) {
   const { data: kprData, loading, error, reload } = useApiData('/api/v1/kpr/dashboard/');
   const activeRegion = kprData?.views?.[kprRegion] ? kprRegion : 'All regions';
   const v = kprData?.views?.[activeRegion];
@@ -97,7 +100,7 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
         />
         <SubPanel title="New bookings last 12 months (Rp B)" subtitle="Plafond booked per month">
           <VBars
-            items={a.sales.monthly.map((m) => ({ label: m.label, value: m.valueB }))}
+            items={a.sales.monthly.map((m: any) => ({ label: m.label, value: m.valueB }))}
             format={(x) => x.toFixed(0)}
           />
           <p className="insight">
@@ -110,7 +113,7 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
       <Section n={2} title="Asset quality: NPL, DPD, AQT">
         <div className="grid-1-1">
           <SubPanel title="Collectibility distribution (% outstanding)">
-            <StackedBar segments={a.kol.map((k, i) => ({ ...k, color: KOL_COLORS[i] }))} />
+            <StackedBar segments={a.kol.map((k: any, i: number) => ({ ...k, color: KOL_COLORS[i] }))} />
             <h4 className="mini-title">NPL gross trend per origination vintage</h4>
             <TrackBars
               items={a.vintage}
@@ -160,7 +163,7 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
       <div className="grid-1-1">
         <Section n={5} title="Property: primary vs secondary">
           <TrackBars
-            items={a.property.map((p) => ({ label: p.name, value: p.share, color: p.name === 'Primary' ? 'green' : 'orange' }))}
+            items={a.property.map((p: any) => ({ label: p.name, value: p.share, color: p.name === 'Primary' ? 'green' : 'orange' }))}
             max={100}
             format={(x) => pct(x, 0)}
           />
@@ -176,8 +179,8 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
         </Section>
         <Section n={6} title="Channel">
           <TrackBars
-            items={a.channels.map((c) => ({ label: c.name, value: c.share, color: 'slate' }))}
-            max={Math.max(1, ...a.channels.map((c) => c.share)) * 1.3}
+            items={a.channels.map((c: any) => ({ label: c.name, value: c.share, color: 'slate' }))}
+            max={Math.max(1, ...a.channels.map((c: any) => c.share)) * 1.3}
             format={(x) => pct(x, 0)}
           />
           {channelsByNpl.length > 0 && (
@@ -231,7 +234,7 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
 
 /* ================= KPR collection monitoring ================= */
 
-export function KprCollection({ go, kprRegion, setKprRegion }) {
+export function KprCollection({ go, kprRegion, setKprRegion }: ScreenProps) {
   const { data: kprData, loading, error, reload } = useApiData('/api/v1/kpr/dashboard/');
   const activeRegion = kprData?.views?.[kprRegion] ? kprRegion : 'All regions';
   const v = kprData?.views?.[activeRegion];
@@ -254,7 +257,7 @@ export function KprCollection({ go, kprRegion, setKprRegion }) {
   const s = c.summary;
   const k = kprSample.collectionKpis;
   const unitLabel = v.unitLabel;
-  const arrearsBuckets = c.buckets.filter((b) => b.name !== 'Current');
+  const arrearsBuckets = c.buckets.filter((b: any) => b.name !== 'Current');
 
   return (
     <Page
@@ -285,7 +288,7 @@ export function KprCollection({ go, kprRegion, setKprRegion }) {
       <Section n={2} title="DPD buckets and account flow">
         <div className="grid-1-1">
           <SubPanel title="Outstanding distribution per bucket">
-            <StackedBar segments={c.buckets.map((b) => ({ label: b.name === '>90' ? 'NPL' : b.name, value: b.share, color: BUCKET_COLORS[b.name] }))} />
+            <StackedBar segments={c.buckets.map((b: any) => ({ label: b.name === '>90' ? 'NPL' : b.name, value: b.share, color: BUCKET_COLORS[b.name] }))} />
             <DataTable
               rows={arrearsBuckets}
               columns={[
@@ -331,7 +334,7 @@ export function KprCollection({ go, kprRegion, setKprRegion }) {
         <Section n={4} title="Delinquency segment">
           <p className="panel-sub">DPD 30+ per segment</p>
           <TrackBars
-            items={c.segments.map((x) => ({ ...x, label: segLabel(x.label) }))}
+            items={c.segments.map((x: any) => ({ ...x, label: segLabel(x.label) }))}
             format={(x) => pct(x)}
             colorFor={(x) => (x.value >= s.dpd30 * 1.1 ? 'red' : 'orange')}
           />
@@ -385,7 +388,7 @@ export function KprCollection({ go, kprRegion, setKprRegion }) {
 
 /* ================= Personal Loan audit dashboard ================= */
 
-export function PersonalLoanAudit({ go }) {
+export function PersonalLoanAudit({ go }: { go: Go }) {
   const d = plSample;
   const plNpl = 3.92;
   return (

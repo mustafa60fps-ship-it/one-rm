@@ -3,6 +3,23 @@
 // Supports: several sheets, text / number / date cells, a bold header row, fills, number formats,
 // column widths, frozen header, autofilter and dropdown lists (data validation).
 
+export type CellValue = string | number | null | undefined;
+
+export interface XlsxColumn {
+  header: string;
+  width?: number;
+  type?: 'text' | 'number' | 'date' | 'input' | 'bold' | 'wrap';
+  list?: string[];
+}
+
+export interface XlsxSheet {
+  name: string;
+  columns: XlsxColumn[];
+  rows: CellValue[][];
+  /** header row style, frozen header, filter (default true) */
+  table?: boolean;
+}
+
 /* ---------- zip (stored, no compression) ---------- */
 
 const CRC_TABLE = (() => {
@@ -15,16 +32,16 @@ const CRC_TABLE = (() => {
   return t;
 })();
 
-function crc32(bytes) {
+function crc32(bytes: Uint8Array) {
   let c = 0xffffffff;
   for (let i = 0; i < bytes.length; i += 1) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
 
-function zip(files) {
+function zip(files: { name: string; text: string }[]) {
   const enc = new TextEncoder();
-  const parts = [];
-  const central = [];
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  const central: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
   files.forEach(({ name, text }) => {
     const nameBytes = enc.encode(name);
@@ -68,7 +85,7 @@ function zip(files) {
 
 /* ---------- worksheet XML ---------- */
 
-const esc = (s) =>
+const esc = (s: CellValue) =>
   String(s)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -78,7 +95,7 @@ const esc = (s) =>
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 
-function colName(i) {
+function colName(i: number) {
   let s = '';
   let n = i + 1;
   while (n > 0) {
@@ -121,9 +138,9 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </styleSheet>`;
 
 const EXCEL_EPOCH = Date.UTC(1899, 11, 30);
-const excelDate = (iso) => (Date.parse(`${iso}T00:00:00Z`) - EXCEL_EPOCH) / 86400000;
+const excelDate = (iso: CellValue) => (Date.parse(`${iso}T00:00:00Z`) - EXCEL_EPOCH) / 86400000;
 
-function cellXml(ref, value, style) {
+function cellXml(ref: string, value: CellValue, style: number) {
   if (value === null || value === undefined || value === '') return style ? `<c r="${ref}" s="${style}"/>` : '';
   if (style === STYLE.date) return `<c r="${ref}" s="${style}"><v>${excelDate(value)}</v></c>`;
   if (typeof value === 'number' && Number.isFinite(value)) return `<c r="${ref}"${style ? ` s="${style}"` : ''}><v>${value}</v></c>`;
@@ -132,10 +149,10 @@ function cellXml(ref, value, style) {
 
 // sheet = { name, columns: [{ header, width, type: 'text'|'number'|'date'|'input', list?: [..] }], rows: [[..]],
 //           table?: true (header row style, freeze, filter) }
-function sheetXml(sheet) {
+function sheetXml(sheet: XlsxSheet) {
   const { columns, rows, table = true } = sheet;
   const lastCol = colName(columns.length - 1);
-  const lines = [];
+  const lines: string[] = [];
   if (table) {
     lines.push(`<row r="1" ht="30" customHeight="1">${columns.map((c, i) => cellXml(`${colName(i)}1`, c.header, STYLE.header)).join('')}</row>`);
   }
@@ -144,7 +161,7 @@ function sheetXml(sheet) {
     const r = ri + first;
     const cells = columns
       .map((c, ci) => {
-        const style = { number: STYLE.number, date: STYLE.date, input: STYLE.input, bold: STYLE.bold, wrap: STYLE.wrap }[c.type] || 0;
+        const style = c.type && c.type !== 'text' ? STYLE[c.type] : 0;
         return cellXml(`${colName(ci)}${r}`, row[ci], style);
       })
       .join('');
@@ -168,13 +185,13 @@ ${views}<sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${l
 
 /* ---------- workbook ---------- */
 
-export function buildXlsx(sheets) {
+export function buildXlsx(sheets: XlsxSheet[]) {
   const sheetEntries = sheets.map((s, i) => `<sheet name="${esc(s.name).slice(0, 31)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('');
   const rels = sheets
-    .map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`)
+    .map((_s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`)
     .join('');
   const overrides = sheets
-    .map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
+    .map((_s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)
     .join('');
   return zip([
     {
@@ -208,7 +225,7 @@ ${overrides}
   ]);
 }
 
-export function downloadXlsx(fileName, sheets) {
+export function downloadXlsx(fileName: string, sheets: XlsxSheet[]) {
   const blob = buildXlsx(sheets);
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

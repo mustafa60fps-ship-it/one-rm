@@ -1,6 +1,6 @@
 # Connecting the dashboard to SQL Server
 
-Two steps. Step 1 works with Anaconda only. Step 2 is the Django API for later, when the TADA team takes it over.
+Two steps. Step 1 works with Anaconda only. Step 2 is the FastAPI backend, which serves the same data over HTTP.
 Both read SQL Server with **your Windows login**, so no password is stored anywhere. Both only run `SELECT`s.
 
 | File | What it is |
@@ -10,8 +10,8 @@ Both read SQL Server with **your Windows login**, so no password is stored anywh
 | `scripts/db_connection.py` | Opens the read-only connection (used by everything else) |
 | `scripts/build_onerm_data.py` | Rebuilds the One RM data files from Excel **or** SQL Server |
 | `sql/onerm_view_template.sql` | The view the database team creates: the exact column names the dashboard needs |
-| `backend/` | Django API (step 2) |
-| `src/api.js` | React connector to the API (step 2) |
+| `backend/app/` | FastAPI backend (step 2) |
+| `frontend/src/lib/api.ts` | React connector to the API: `useApiData('/api/...')` (step 2) |
 
 Only **One RM Analytics** is connected for now. The Mortgage, Personal Loan and WCL pages still read their Excel files.
 
@@ -19,7 +19,7 @@ Only **One RM Analytics** is connected for now. The Mortgage, Personal Loan and 
 
 ## Step 1: rebuild the dashboard data from SQL Server (Anaconda only)
 
-Run these in **Anaconda Prompt**, inside the `my-app` folder.
+Run these in **Anaconda Prompt**, inside the `my-app/backend` folder.
 
 **1. Check the tools** (all three come with Anaconda):
 ```
@@ -43,53 +43,54 @@ fix. Run it again until it ends with `RESULT: all good`.
 ```
 python scripts/build_onerm_data.py
 ```
-The files in `src/` (`rmRegionData.js`, `rmErData.js`, `rmSampleData.js`) and `public/er-sheets/` are rebuilt from
+The files in `frontend/src/features/onerm/data/` (`rmRegionData.ts`, `rmErData.ts`, `rmSampleData.ts`) and `frontend/public/er-sheets/` are rebuilt from
 SQL Server. Refresh the dashboard to see the new numbers. Run this command again whenever you want fresher data.
 
 To go back to the dummy Excel: set `DATA_SOURCE = 'excel'` and run the same command.
 To try the database once without changing the setting: `python scripts/build_onerm_data.py --source database`.
 
-> **Real customer data.** Once built from SQL Server, `src/rmSampleData.js` and `public/er-sheets/` contain real
+> **Real customer data.** Once built from SQL Server, `frontend/src/features/onerm/data/rmSampleData.ts` and `frontend/public/er-sheets/` contain real
 > account numbers and customer names. Keep the project on the work laptop / internal systems only: don't zip,
 > email, upload or commit it anywhere outside the bank. Switch back to `'excel'` before sharing the prototype.
 
 ---
 
-## Step 2: Django API (for later)
+## Step 2: FastAPI backend
 
 The API serves the same data over HTTP, so the dashboard can read it live instead of from rebuilt files.
 It calls the same `build_payloads()` as step 1, so both always give the same numbers.
 
-**1. Check Django:**
+**1. Install** (once, inside `my-app/backend`):
 ```
-python -c "import django; print(django.get_version())"
+pip install -r requirements.txt
 ```
-If it says *No module named 'django'*: `conda install django` (ask IT first if installs need approval).
+(ask IT first if installs need approval)
 
-**2. Start it:**
+**2. Start it** (inside `my-app/backend`, or `npm run api` inside `my-app/frontend`):
 ```
-python backend/manage.py runserver 8000
+python -m uvicorn app.main:app --port 8000 --reload
 ```
-Open http://localhost:8000/api/health in the browser. It shows which source it reads (`excel` or `database`).
+Open http://localhost:8000/api/health in the browser. `onerm.dataSource` shows which source it reads (`excel` or `database`).
+All endpoints, with a "Try it out" button: http://localhost:8000/docs
 
 | Endpoint | Returns (same as) |
 |---|---|
 | `GET /api/health` | is the API up, which source, when it last read the data |
-| `GET /api/onerm/regions` | `ONERM` in `src/rmRegionData.js` |
-| `GET /api/onerm/er` | the `ER_*` values in `src/rmErData.js` |
-| `GET /api/onerm/accounts?region=Jakarta` | `SAMPLE_META` + `SAMPLE_ROWS` in `src/rmSampleData.js` (region optional) |
+| `GET /api/onerm/regions` | `ONERM` in `rmRegionData.ts` |
+| `GET /api/onerm/er` | the `ER_*` values in `rmErData.ts` |
+| `GET /api/onerm/accounts?region=Jakarta` | `SAMPLE_META` + `SAMPLE_ROWS` in `rmSampleData.ts` (region optional) |
 | `POST /api/onerm/refresh` | read Excel / SQL Server again now |
 
 The API keeps the data in memory for 10 minutes (`ONERM_CACHE_SECONDS`), so it doesn't query SQL Server on every click.
 
-**3. Connecting React to it:** `package.json` has `"proxy": "http://localhost:8000"`, so with `npm start` running,
-the dashboard can call `/api/...`. `src/api.js` has one function per endpoint. **The pages don't use it yet**:
-switching a page means loading its data with these functions instead of importing the generated file. That's the
-next development step, done together with the TADA team.
+**3. Connecting React to it:** `frontend/vite.config.ts` forwards `/api/...` from localhost:3000 to localhost:8000, so with
+`npm run dev` running the dashboard can call the API with `useApiData('/api/onerm/regions')` (`frontend/src/lib/api.ts`).
+**The One RM pages don't use it yet**: they still import the generated files. Switching a page means loading its data with
+`useApiData` instead of importing the file (the KPR, WCL and ER pages already work this way with `/api/v1/...`).
 
-**4. Before it runs on a server (TADA team):** set the environment variables `CA_BACKEND_SECRET_KEY`,
-`CA_BACKEND_DEBUG=0` and `CA_BACKEND_ALLOWED_HOSTS`, and **add sign-in**: the accounts endpoint returns
-customer-level rows. See the notes at the top of `backend/ca_backend/settings.py`.
+**4. Before it runs on a server (TADA team):** set `CORS_ALLOWED_ORIGINS` if the dashboard is served from another address,
+and **add sign-in**: the accounts endpoint returns customer-level rows. See `backend/.env.example` and the notes at the top
+of `backend/app/core/config.py`.
 
 ---
 

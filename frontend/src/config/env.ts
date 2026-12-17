@@ -1,4 +1,7 @@
-// Settings that differ per environment. Set them in .env.local (see Vite docs: VITE_* variables).
+// Settings that differ per environment. Set them in frontend/.env.local (Vite reads VITE_* variables).
 
-/** FastAPI base address. Locally '/api' is proxied to http://localhost:8000 by vite.config.ts. */
-export const API_BASE = import.meta.env.VITE_API_BASE || '/api';
+/**
+ * Address of the FastAPI backend. Empty = same origin: locally `npm run dev` proxies /api/... to
+ * http://localhost:8000 (vite.config.ts). For a server build set e.g. VITE_API_BASE_URL=https://api.example
+ */
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');

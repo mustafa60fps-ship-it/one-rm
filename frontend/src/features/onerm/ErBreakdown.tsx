@@ -1,33 +1,39 @@
 // One RM Analytics: exception report (ER) breakdown for the selected region.
-// Potential issue = accounts whose ER result column in the One RM dataset is filled and not PASS (rmErData.js,
-// built by scripts/build_onerm_data.py). An ER with no result column, or an empty one, shows "No result".
+// Potential issue = accounts whose ER result column in the One RM dataset is filled and not PASS (data/rmErData.ts,
+// built by backend/scripts/build_onerm_data.py). An ER with no result column, or an empty one, shows "No result".
 // Actual issue = entered by the auditor after checking the potential issues.
 // In this mock-up the entries are kept in this browser only (localStorage) and can be
 // exported to CSV. In production they should be saved through the API to a SQL Server
 // table, with the auditor's user ID and time of entry.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { createPortal } from 'react-dom';
+import type { ErDef } from './types';
 import { ER_AUDIT_PERIOD, ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_PRODUCTS, ER_REGIONS, ER_SOURCE } from './data/rmErData';
 
-// Excel files built by scripts/build_rm_er_data.py, served from public/er-sheets/
-const erFileUrl = (er) => `${process.env.PUBLIC_URL || ''}/er-sheets/${er.file}`;
+// Excel files built by backend/scripts/build_onerm_data.py, served from frontend/public/er-sheets/
+const erFileUrl = (er: ErDef) => `${import.meta.env.BASE_URL}er-sheets/${er.file}`;
 
 const STORE_KEY = 'oneRm.erActualIssues.v1';
 const ALL_BRANCHES = 'All branches';
-const firstBranch = (r) => (ER_BRANCHES[r] ? ER_BRANCHES[r][0] : ALL_BRANCHES);
+const firstBranch = (r: string) => (ER_BRANCHES[r] ? ER_BRANCHES[r][0] : ALL_BRANCHES);
 
 /* ---------- saved Actual issue entries ---------- */
 
-function loadActuals() {
+/** key = 'branch|ER-xx', or '@Region|ER-xx' / '@All areas|ER-xx' for a whole region */
+interface ActualEntry { value: number; updated: string }
+type Actuals = Record<string, ActualEntry>;
+type SetActual = (where: string, erId: string, value: number | null) => void;
+
+function loadActuals(): Actuals {
   try {
-    return JSON.parse(window.localStorage.getItem(STORE_KEY)) || {};
+    return JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null') || {};
   } catch {
     return {};
   }
 }
 
-function useActuals() {
-  const [actuals, setActuals] = useState(loadActuals);
+function useActuals(): [Actuals, SetActual] {
+  const [actuals, setActuals] = useState<Actuals>(loadActuals);
   useEffect(() => {
     try {
       window.localStorage.setItem(STORE_KEY, JSON.stringify(actuals));
@@ -35,7 +41,7 @@ function useActuals() {
       /* storage blocked: entries stay until the page is closed */
     }
   }, [actuals]);
-  const setActual = (branch, erId, value) =>
+  const setActual: SetActual = (branch, erId, value) =>
     setActuals((prev) => {
       const next = { ...prev };
       const key = `${branch}|${erId}`;
@@ -46,15 +52,20 @@ function useActuals() {
   return [actuals, setActual];
 }
 
-const fmtTime = (iso) =>
+const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const hitRate = (actual, potential) => (potential ? `${Math.round((actual / potential) * 100)}%` : '–');
+const hitRate = (actual: number, potential: number | null) => (potential ? `${Math.round((actual / potential) * 100)}%` : '–');
 
 /* ---------- totals for a set of branches ---------- */
 
 // For one ER across the given branches: potential sum, actual sum, and how many
 // branch checks are still pending (potential > 0 but no Actual issue entered).
-function erTotals(er, branches, actuals) {
+interface ErTotals {
+  potential: number | null; actual: number; toCheck: number; checked: number; checkedPotential: number; pending: number;
+  noResult?: boolean;
+}
+
+function erTotals(er: ErDef, branches: string[], actuals: Actuals): ErTotals {
   // The source has no result for this ER: nothing to count or check
   if (er.status !== 'result') {
     return { potential: null, actual: 0, toCheck: 0, checked: 0, checkedPotential: 0, pending: 0, noResult: true };
@@ -82,10 +93,10 @@ function erTotals(er, branches, actuals) {
 
 /* ---------- CSV export of entered Actual issues ---------- */
 
-function exportCsv(actuals) {
+function exportCsv(actuals: Actuals) {
   const branchRegion = Object.fromEntries(Object.entries(ER_BRANCHES).flatMap(([r, bs]) => bs.map((b) => [b, r])));
   const erById = Object.fromEntries(ER_LIST.map((e) => [e.id, e]));
-  const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const esc = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [['Region', 'Branch', 'Product', 'ER', 'ER Description', 'Potential Issue', 'Actual Issue', 'Last updated'].map(esc).join(',')];
   Object.entries(actuals)
     .sort(([a], [b]) => a.localeCompare(b))
@@ -122,7 +133,9 @@ function exportCsv(actuals) {
 
 /* ---------- one ER row ---------- */
 
-function ActualCell({ scopeKey, er, potential, entry, setActual, branchSum }) {
+function ActualCell({ scopeKey, er, potential, entry, setActual, branchSum }: {
+  scopeKey: string; er: ErDef; potential: number | null; entry?: ActualEntry; setActual: SetActual; branchSum: ErTotals | null;
+}) {
   const [draft, setDraft] = useState(entry ? String(entry.value) : '');
   const [error, setError] = useState('');
   useEffect(() => {
@@ -133,7 +146,7 @@ function ActualCell({ scopeKey, er, potential, entry, setActual, branchSum }) {
   const warn = entry && potential != null && entry.value > potential ? `Higher than Potential Issue (${potential})` : '';
 
   // Always editable: auditors type the number of confirmed issues themselves.
-  const onChange = (e) => {
+  const onChange = (e: ChangeEvent<HTMLInputElement>) => {
     const text = e.target.value.trim();
     setDraft(e.target.value);
     if (text === '') {
@@ -151,7 +164,7 @@ function ActualCell({ scopeKey, er, potential, entry, setActual, branchSum }) {
 
   let note = 'Type the confirmed number';
   if (error) note = error;
-  else if (warn) note = `${warn} • ${fmtTime(entry.updated)}`;
+  else if (warn && entry) note = `${warn} • ${fmtTime(entry.updated)}`;
   else if (entry) note = `Updated ${fmtTime(entry.updated)}`;
   else if (branchSum) note = `Branch entries: ${branchSum.actual} (${branchSum.checked} of ${branchSum.toCheck} branches)`;
   else if (potential == null) note = 'No result in source; manual entry';
@@ -175,20 +188,20 @@ function ActualCell({ scopeKey, er, potential, entry, setActual, branchSum }) {
 
 /* ---------- ER sheet: one ER across the branches (or regions) in scope ---------- */
 
-function ErSheet({ er, region, actuals, onClose }) {
+function ErSheet({ er, region, actuals, onClose }: { er: ErDef; region: string; actuals: Actuals; onClose: () => void }) {
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
   const wholeBank = region === 'All areas';
-  const rows = wholeBank
+  const rows: (ErTotals & { name: string; entry?: ActualEntry })[] = wholeBank
     ? ER_REGIONS.map((r) => ({ name: r, ...erTotals(er, ER_BRANCHES[r], actuals) }))
     : ER_BRANCHES[region].map((b) => ({ name: b, ...erTotals(er, [b], actuals), entry: actuals[`${b}|${er.id}`] }));
   const total = erTotals(er, wholeBank ? Object.values(ER_BRANCHES).flat() : ER_BRANCHES[region], actuals);
 
-  const status = (r) => {
+  const status = (r: ErTotals) => {
     if (r.noResult) return <span className="rmer-status is-pending">No result in source</span>;
     if (r.toCheck === 0) return <span className="rmer-status is-na">No potential issue</span>;
     if (r.pending === 0) return <span className="rmer-status is-done">Verified</span>;
@@ -276,13 +289,13 @@ function ErSheet({ er, region, actuals, onClose }) {
 
 /* ---------- the section ---------- */
 
-export function ErBreakdown({ region }) {
+export function ErBreakdown({ region }: { region: string }) {
   const wholeBank = region === 'All areas';
   const branchOptions = wholeBank ? [] : ER_BRANCHES[region] || [];
   const [branch, setBranch] = useState(firstBranch(region));
   const [product, setProduct] = useState(ER_PRODUCTS[0]);
   const [actuals, setActual] = useActuals();
-  const [sheet, setSheet] = useState(null);
+  const [sheet, setSheet] = useState<ErDef | null>(null);
 
   // A branch from another region is not valid after the region changes.
   // Open on the first branch, where Actual Issue can be typed in.
@@ -315,7 +328,7 @@ export function ErBreakdown({ region }) {
     const done = Boolean(entry) || Boolean(branchSum && t.pending === 0);
     return { er, ...t, entry, branchSum, actual, done };
   });
-  const withPotential = rows.filter((r) => r.potential > 0);
+  const withPotential = rows.filter((r) => (r.potential ?? 0) > 0);
   const noPotential = rows.filter((r) => r.potential === 0);
   const noResult = rows.filter((r) => r.potential == null);
   const confirmed = rows.filter((r) => r.actual > 0);

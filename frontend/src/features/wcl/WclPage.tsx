@@ -1,6 +1,7 @@
 // Consumer Lending: Wealth Credit Line audit dashboard.
-// Data: fetched from Django backend /api/v1/wcl/dashboard/.
-import { useState } from 'react';
+// Data: fetched from the backend /api/v1/wcl/dashboard/.
+import { useState, type ReactNode } from 'react';
+import type { Go } from '../../types/navigation';
 import { Page, KpiRow, ApiNotice } from '../../components/ui';
 import {
   Section, SubPanel, RegionSelect, StackedBar, VBars, TrackBars, DataTable, DonutChart, SplitBar,
@@ -9,7 +10,7 @@ import { rp, pct, num, heatVsAvg } from '../../lib/format';
 import { useApiData } from '../../lib/api';
 
 const KOL_COLORS = ['#8cbf6b', '#e9b949', '#e58e3a', '#d4642f', '#a8322a'];
-const ALERT_SHORT = {
+const ALERT_SHORT: Record<string, string> = {
   ltvTrigger: 'LTV > trigger',
   ltv100: 'LTV > 100%',
   overlimit: 'Overlimit',
@@ -19,8 +20,10 @@ const ALERT_SHORT = {
   pastDue: 'Past due',
 };
 
+export interface BreakdownRow { name: string; accounts: number; plafondB: number; osB: number }
+
 // No Account + Plafond + Outstanding, used by every breakdown in the manager's structure
-function BreakdownTable({ title, rows, label }) {
+function BreakdownTable({ title, rows, label }: { title: string; rows: BreakdownRow[]; label?: string }) {
   return (
       <DataTable
         rows={rows}
@@ -34,7 +37,9 @@ function BreakdownTable({ title, rows, label }) {
   );
 }
 
-function Breakdown({ title, rows, label, subtitle, footnote }) {
+function Breakdown({ title, rows, label, subtitle, footnote }: {
+  title: string; rows: BreakdownRow[]; label?: string; subtitle?: ReactNode; footnote?: ReactNode;
+}) {
   return (
     <SubPanel title={title} subtitle={subtitle} footnote={footnote}>
       <BreakdownTable title={title} rows={rows} label={label} />
@@ -43,16 +48,16 @@ function Breakdown({ title, rows, label, subtitle, footnote }) {
 }
 
 // Box title listing what the box contains, e.g. 'Type: Konven or Syariah'
-const orList = (rows) => {
+const orList = (rows: { name: string }[]) => {
   const n = rows.map((r) => r.name);
   return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} or ${n[n.length - 1]}`;
 };
 
-const TYPE_COLORS = { Konven: '#1f2d3a', Syariah: '#2f5a45' };
-const SEGMENT_COLORS = { SND: '#9b2a24', PBG: '#c7802f' };
+const TYPE_COLORS: Record<string, string> = { Konven: '#1f2d3a', Syariah: '#2f5a45' };
+const SEGMENT_COLORS: Record<string, string> = { SND: '#9b2a24', PBG: '#c7802f' };
 const PRODUCT_COLORS = ['#9b2a24', '#1f2d3a', '#c7802f'];
 
-export function WealthCreditLineAudit({ go }) {
+export function WealthCreditLineAudit({ go }: { go: Go }) {
   const [region, setRegion] = useState('All regions');
   const { data: wclData, loading, error, reload } = useApiData('/api/v1/wcl/dashboard/');
   const v = wclData?.views?.[region];
@@ -97,12 +102,12 @@ export function WealthCreditLineAudit({ go }) {
         <div className="grid-1-1">
           <SubPanel title={`Type: ${orList(mg.type)}`}>
             <h4 className="mini-title mini-title-top">No Account</h4>
-            <SplitBar items={mg.type.map((r) => ({ label: r.name, value: r.accounts, color: TYPE_COLORS[r.name] }))} format={num} />
+            <SplitBar items={mg.type.map((r: any) => ({ label: r.name, value: r.accounts, color: TYPE_COLORS[r.name] }))} format={num} />
             <BreakdownTable title="Type" label="Type" rows={mg.type} />
           </SubPanel>
           <SubPanel title={`Segment: ${orList(mg.segment)}`} footnote="SND = Preferred (SBU WM), PBG = Private Banking (SBU PB).">
             <h4 className="mini-title mini-title-top">No Account</h4>
-            <SplitBar items={mg.segment.map((r) => ({ label: r.name, value: r.accounts, color: SEGMENT_COLORS[r.name] }))} format={num} />
+            <SplitBar items={mg.segment.map((r: any) => ({ label: r.name, value: r.accounts, color: SEGMENT_COLORS[r.name] }))} format={num} />
             <BreakdownTable title="Segment" label="Segment" rows={mg.segment} />
           </SubPanel>
         </div>
@@ -113,7 +118,7 @@ export function WealthCreditLineAudit({ go }) {
           <div className="product-split">
             <div>
               <h4 className="mini-title mini-title-top">No Account</h4>
-              <DonutChart items={mg.product.map((r) => ({ label: r.name, value: r.accounts }))} colors={PRODUCT_COLORS} format={num} showValues />
+              <DonutChart items={mg.product.map((r: any) => ({ label: r.name, value: r.accounts }))} colors={PRODUCT_COLORS} format={num} showValues />
             </div>
             <BreakdownTable title="Product" label="Product" rows={mg.product} />
           </div>
@@ -138,10 +143,10 @@ export function WealthCreditLineAudit({ go }) {
       <Section n={3} title="Account Booking by Month">
         <div className="grid-1-1">
           <SubPanel title="Plafond (Rp B)">
-            <VBars items={mg.bookingByMonth.map((r) => ({ label: r.label, value: r.plafondB }))} format={(x) => x.toFixed(0)} />
+            <VBars items={mg.bookingByMonth.map((r: any) => ({ label: r.label, value: r.plafondB }))} format={(x) => x.toFixed(0)} />
           </SubPanel>
           <SubPanel title="No Account">
-            <VBars items={mg.bookingByMonth.map((r) => ({ label: r.label, value: r.accounts }))} format={(x) => num(x)} />
+            <VBars items={mg.bookingByMonth.map((r: any) => ({ label: r.label, value: r.accounts }))} format={(x) => num(x)} />
           </SubPanel>
         </div>
         <Breakdown title="Booking month" rows={mg.bookingByMonth} subtitle="Last 12 complete months, by Booking Month" />
@@ -218,7 +223,7 @@ export function WealthCreditLineAudit({ go }) {
           Active facilities that break each check. One facility can appear in more than one alert.
         </p>
         <div className="wcl-alerts">
-          {v.alerts.map((a) => (
+          {v.alerts.map((a: any) => (
             <div key={a.key} className={'wcl-alert' + (a.facilities ? '' : ' wcl-alert-zero')}>
               <div className="wcl-alert-count">{num(a.facilities)}</div>
               <div className="wcl-alert-label">{a.label}</div>
@@ -249,7 +254,7 @@ export function WealthCreditLineAudit({ go }) {
           </SubPanel>
           <SubPanel title="LTV distribution" subtitle="Active facilities per LTV band">
             <TrackBars
-              items={v.ltvBands.map((b) => ({ ...b, color: b.label === '> 100%' || b.label === '90-100%' ? 'red' : 'slate' }))}
+              items={v.ltvBands.map((b: any) => ({ ...b, color: b.label === '> 100%' || b.label === '90-100%' ? 'red' : 'slate' }))}
               format={(x) => num(x)}
             />
           </SubPanel>
@@ -274,7 +279,7 @@ export function WealthCreditLineAudit({ go }) {
 
       <Section n={13} title="Asset quality and product">
         <SubPanel title="Collectibility distribution (% outstanding)">
-          <StackedBar segments={v.kol.map((k, i) => ({ ...k, color: KOL_COLORS[i] }))} />
+          <StackedBar segments={v.kol.map((k: any, i: number) => ({ ...k, color: KOL_COLORS[i] }))} />
         </SubPanel>
         <DataTable
           rows={v.products}
@@ -327,10 +332,10 @@ export function WealthCreditLineAudit({ go }) {
             { key: 'facilities', label: 'Facilities', format: num },
             { key: 'osB', label: 'Outstanding', format: rp },
             { key: 'npl', label: 'NPL', format: (x) => pct(x, 2), heat: nplHeat },
-            ...wclData.alertDefs.map((a) => ({ key: a.key, label: ALERT_SHORT[a.key], format: num })),
+            ...wclData.alertDefs.map((a: any) => ({ key: a.key, label: ALERT_SHORT[a.key], format: num })),
             { key: 'alertShare', label: 'With alerts', format: (x, r) => `${r.alerts} (${pct(x, 0)})`, heat: alertHeat },
             ...(unit === 'Region'
-              ? [{ key: 'worstBranch', label: 'Branch with most alerts', format: (x, r) => `${x} (${r.worstAlerts})` }]
+              ? [{ key: 'worstBranch', label: 'Branch with most alerts', format: (x: any, r: any) => `${x} (${r.worstAlerts})` }]
               : []),
           ]}
         />

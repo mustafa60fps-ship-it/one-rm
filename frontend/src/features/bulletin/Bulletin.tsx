@@ -1,21 +1,25 @@
 // One-page A4 bulletins (Mortgage and One RM Analytics) that open as a preview and
 // print to PDF with the browser's own print window. No extra npm packages.
 // Summary figures only: no customer names or account numbers.
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import kprData from '../mortgage/data/kprData';
 import { ONERM } from '../onerm/data/rmRegionData';
 import { ER_BRANCHES, ER_LIST, ER_POTENTIAL } from '../onerm/data/rmErData';
 import { rp, pct, num } from '../../lib/format';
+import type { ErDef, OneRmRegion } from '../onerm/types';
+
+type KprView = (typeof kprData.views)['All regions'];
+const KPR_VIEWS: Record<string, KprView> = kprData.views;
 
 const KOL_COLORS = ['#8cbf6b', '#e9b949', '#e58e3a', '#d4642f', '#a8322a'];
 const MAX_ROWS = 6;
-const signed = (v, d = 1) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(d)}%`;
+const signed = (v: number, d = 1) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(d)}%`;
 const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /* ---------- Export button ---------- */
 
-export function ExportButton({ onClick }) {
+export function ExportButton({ onClick }: { onClick: () => void }) {
   return (
     <button className="export-btn" onClick={onClick}>
       <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden>
@@ -28,13 +32,15 @@ export function ExportButton({ onClick }) {
 
 /* ---------- Preview overlay + print ---------- */
 
-function BulletinPreview({ fileName, onClose, children, method }) {
+function BulletinPreview({ fileName, onClose, children, method }: {
+  fileName: string; onClose: () => void; children?: ReactNode; method?: ReactNode;
+}) {
   // Esc closes the preview; while open, the page title becomes the suggested PDF file name.
   useEffect(() => {
     const oldTitle = document.title;
     document.title = fileName;
     document.body.classList.add('bulletin-open');
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => {
       document.title = oldTitle;
@@ -60,7 +66,7 @@ function BulletinPreview({ fileName, onClose, children, method }) {
 
 /* ---------- Building blocks ---------- */
 
-function Masthead({ title, scope, position }) {
+function Masthead({ title, scope, position }: { title: ReactNode; scope: ReactNode; position: ReactNode }) {
   return (
     <header className="bl-head">
       <div className="bl-brand">
@@ -82,7 +88,7 @@ function Masthead({ title, scope, position }) {
   );
 }
 
-function Kpis({ items }) {
+function Kpis({ items }: { items: { label: string; value: ReactNode; note?: ReactNode; alert?: boolean }[] }) {
   return (
     <div className="bl-kpis" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
       {items.map((k) => (
@@ -96,7 +102,7 @@ function Kpis({ items }) {
   );
 }
 
-function Block({ title, sub, children, className = '' }) {
+function Block({ title, sub, children, className = '' }: { title: ReactNode; sub?: ReactNode; children?: ReactNode; className?: string }) {
   return (
     <section className={'bl-block ' + className}>
       <h2 className="bl-block-title">{title}</h2>
@@ -106,7 +112,9 @@ function Block({ title, sub, children, className = '' }) {
   );
 }
 
-function Findings({ items }) {
+interface Finding { text: string; alert?: boolean }
+
+function Findings({ items }: { items: Finding[] }) {
   return (
     <ol className="bl-findings">
       {items.map((f, i) => (
@@ -119,7 +127,7 @@ function Findings({ items }) {
   );
 }
 
-function Stacked({ segments }) {
+function Stacked({ segments }: { segments: { label: string; value: number; color: string }[] }) {
   return (
     <>
       <div className="bl-stacked">
@@ -136,7 +144,7 @@ function Stacked({ segments }) {
   );
 }
 
-function MiniBars({ items, format }) {
+function MiniBars({ items, format }: { items: { label: string; value: number }[]; format: (v: number) => ReactNode }) {
   const max = Math.max(...items.map((x) => x.value)) || 1;
   return (
     <div className="bl-minibars">
@@ -153,7 +161,17 @@ function MiniBars({ items, format }) {
   );
 }
 
-function Table({ columns, rows, highlight }) {
+/* eslint-disable @typescript-eslint/no-explicit-any */
+interface BlColumn<T> {
+  key: string; label: ReactNode; align?: 'left';
+  format?: (v: any, r: T & Record<string, any>) => ReactNode;
+  flag?: (v: any, r: T & Record<string, any>) => string | null;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+function Table<T extends { name: string }>({ columns, rows, highlight }: {
+  columns: BlColumn<T>[]; rows: T[]; highlight?: (r: T) => boolean;
+}) {
   return (
     <table className="bl-table">
       <thead>
@@ -163,10 +181,11 @@ function Table({ columns, rows, highlight }) {
         {rows.map((r) => (
           <tr key={r.name} className={highlight && highlight(r) ? 'is-hl' : ''}>
             {columns.map((c, i) => {
-              const flag = c.flag && c.flag(r[c.key], r);
+              const cell = (r as T & Record<string, any>)[c.key]; // eslint-disable-line @typescript-eslint/no-explicit-any
+              const flag = c.flag && c.flag(cell, r);
               return (
                 <td key={i} className={(c.align === 'left' ? 'left ' : '') + (flag ? 'flag-' + flag : '')}>
-                  {c.format ? c.format(r[c.key], r) : r[c.key]}
+                  {c.format ? c.format(cell, r) : cell}
                 </td>
               );
             })}
@@ -177,7 +196,7 @@ function Table({ columns, rows, highlight }) {
   );
 }
 
-function Footer({ lines, page = 1, of = 2 }) {
+function Footer({ lines, page = 1, of = 2 }: { lines: string[]; page?: number; of?: number }) {
   return (
     <footer className="bl-foot">
       <span>{lines.join(' • ')}</span>
@@ -189,7 +208,12 @@ function Footer({ lines, page = 1, of = 2 }) {
 /* ---------- Page 2: how the figures are calculated ---------- */
 
 // groups: [{ heading, rows: [[figure, how it is calculated, data used]] }]
-function MethodPage({ title, scope, position, intro, groups, notes, footerLines }) {
+interface Method {
+  title: string; scope: string; position: string; intro: string;
+  groups: { heading: string; rows: string[][] }[]; notes: string[]; footerLines: string[];
+}
+
+function MethodPage({ title, scope, position, intro, groups, notes, footerLines }: Method) {
   return (
     <>
       <header className="bl-head bl-head-small">
@@ -224,13 +248,13 @@ function MethodPage({ title, scope, position, intro, groups, notes, footerLines 
 }
 
 // Page 2 of the mortgage bulletin. Definitions follow scripts/build_kpr_data.py: change both together.
-function mortgageMethod(v, scope) {
+function mortgageMethod(v: KprView, scope: string): Method {
   const unit = v.unitLabel;
-  const unitRule = {
+  const unitRule = ({
     Region: 'Each of the 6 CA Platform regions. Region comes from the Area column (Area Jakarta, Tangerang, Bekasi → Jakarta, etc.); every account at a Syariah branch counts under Syariah only.',
     Area: `Each area inside ${scope}, from the Area column ("Area " removed from the name).`,
     Branch: `Each branch inside ${scope}, from the Branch_Name column.`,
-  }[unit];
+  } as Record<string, string>)[unit];
   return {
     title: 'Mortgage Bulletin',
     scope,
@@ -286,8 +310,8 @@ function mortgageMethod(v, scope) {
 
 /* ================= Mortgage bulletin ================= */
 
-export function MortgageBulletin({ kprRegion, onClose }) {
-  const v = kprData.views[kprRegion];
+export function MortgageBulletin({ kprRegion, onClose }: { kprRegion: string; onClose: () => void }) {
+  const v = KPR_VIEWS[kprRegion] ?? KPR_VIEWS['All regions'];
   const a = v.audit;
   const c = v.collection;
   const s = a.summary;
@@ -299,7 +323,7 @@ export function MortgageBulletin({ kprRegion, onClose }) {
   const channels = [...a.channels].sort((x, y) => y.npl - x.npl);
   const aboveAvg = units.filter((u) => u.npl >= s.npl * 1.15);
 
-  const findings = [
+  const findings: Finding[] = [
     {
       alert: top.npl >= s.npl * 1.15,
       text: `Highest NPL ${unit.toLowerCase()}: ${top.name} at ${pct(top.npl, 2)}, against ${pct(s.npl, 2)} for ${scope.toLowerCase() === 'all regions' ? 'the whole portfolio' : scope}. ${aboveAvg.length} of ${units.length} ${unit.toLowerCase()}s are more than 15% above the average.`,
@@ -370,7 +394,7 @@ export function MortgageBulletin({ kprRegion, onClose }) {
             { key: 'kol2', label: 'Kol 2', format: (x) => pct(x) },
             // Only when the drill-down level differs from the row level (e.g. Region -> Area)
             ...(v.worstLabel !== unit
-              ? [{ key: 'worstName', label: `${v.worstLabel} with highest NPL`, align: 'left', format: (x, r) => `${x} (${pct(r.worstValue, 2)})` }]
+              ? [{ key: 'worstName', label: `${v.worstLabel} with highest NPL`, align: 'left' as const, format: (x: string, r: { worstValue: number }) => `${x} (${pct(r.worstValue, 2)})` }]
               : []),
           ]}
         />
@@ -406,27 +430,23 @@ export function MortgageBulletin({ kprRegion, onClose }) {
   );
 }
 
-// ---------- One RM: everything below is read from the One RM dataset (rmRegionData.js, rmErData.js) ----------
+// ---------- One RM: everything below is read from the One RM dataset (rmRegionData.ts, rmErData.ts) ----------
 
-const rpB = (b) => (b >= 1000 ? `Rp ${(b / 1000).toFixed(2)} T` : `Rp ${b.toFixed(1)} B`);
-const ER_RESULT_TEXT = (e) =>
-  e.status === 'result'
-    ? Object.entries(e.values).map(([k, v]) => `${k} ${num(v)}`).join(', ')
-    : e.status === 'empty' ? 'Empty in every row' : 'No column in the source';
+const rpB = (b: number) => (b >= 1000 ? `Rp ${(b / 1000).toFixed(2)} T` : `Rp ${b.toFixed(1)} B`);
 
 // Potential issues for one ER in a scope; null when the source has no result for that ER
-function erScopeCount(er, branches) {
+function erScopeCount(er: ErDef, branches: string[]) {
   if (er.status !== 'result') return null;
   return branches.reduce((s, b) => s + (ER_POTENTIAL[b] ? ER_POTENTIAL[b][er.id] || 0 : 0), 0);
 }
 
 // Page 2 of the One RM bulletin
-function rmMethod(scope) {
+function rmMethod(scope: string): Method {
   return {
     title: 'One RM Analytics Bulletin',
     scope,
     position: ONERM.systemDate,
-    intro: `Every figure is calculated from ${ONERM.source} (sheet "${ONERM.sheet}", ${num(ONERM.rows)} rows) by scripts/build_onerm_data.py. Nothing is typed in. Where the dataset has no figure, the bulletin says "Not in data".`,
+    intro: `Every figure is calculated from ${ONERM.source} (sheet "${ONERM.sheet}", ${num(ONERM.rows)} rows) by backend/scripts/build_onerm_data.py. Nothing is typed in. Where the dataset has no figure, the bulletin says "Not in data".`,
     groups: [
       {
         heading: 'Headline numbers',
@@ -462,11 +482,11 @@ function rmMethod(scope) {
 
 /* ================= One RM Analytics bulletin ================= */
 
-export function RmBulletin({ area, onClose }) {
+export function RmBulletin({ area, onClose }: { area: string; onClose: () => void }) {
   const wholeBank = area === 'All areas';
   const scope = wholeBank ? 'All areas' : area;
   const regions = ONERM.regions;
-  const total = {
+  const total: OneRmRegion = {
     name: 'All areas',
     branches: regions.reduce((s, r) => s + r.branches, 0),
     accounts: regions.reduce((s, r) => s + r.accounts, 0),
@@ -474,18 +494,19 @@ export function RmBulletin({ area, onClose }) {
     outstandingB: regions.reduce((s, r) => s + r.outstandingB, 0),
     issues: regions.reduce((s, r) => s + (r.issues || 0), 0),
   };
-  const sel = wholeBank ? total : regions.find((r) => r.name === area);
+  const sel = wholeBank ? total : regions.find((r) => r.name === area) ?? total;
+  const selIssues = sel.issues ?? 0;
   const branches = wholeBank ? Object.values(ER_BRANCHES).flat() : ER_BRANCHES[area] || [];
   const erRows = ER_LIST.map((e) => ({ ...e, name: e.id, count: erScopeCount(e, branches) }));
   const noResult = ER_LIST.filter((e) => e.status !== 'result').map((e) => e.id);
   const largest = [...regions].sort((x, y) => y.outstandingB - x.outstandingB)[0];
   const share = total.outstandingB ? (sel.outstandingB / total.outstandingB) * 100 : 0;
 
-  const findings = [
+  const findings: Finding[] = [
     wholeBank
       ? { text: `${num(total.accounts)} active accounts in ${num(total.branches)} branches, ${rpB(total.outstandingB)} outstanding. Largest region: ${largest.name} with ${pct((largest.outstandingB / total.outstandingB) * 100, 0)} of outstanding.` }
       : { text: `${area}: ${num(sel.accounts)} active accounts in ${num(sel.branches)} branches, ${rpB(sel.outstandingB)} outstanding (${pct(share, 0)} of all areas).` },
-    { alert: sel.issues > 0, text: `Potential issues: ${num(sel.issues)} accounts flagged by the ${ONERM.erWithResults.length} ERs that have results in the source.` },
+    { alert: selIssues > 0, text: `Potential issues: ${num(selIssues)} accounts flagged by the ${ONERM.erWithResults.length} ERs that have results in the source.` },
     { alert: noResult.length > 0, text: `No result in the source for ${noResult.join(', ')} (result column missing or empty), so these ERs cannot be assessed yet.` },
     { alert: true, text: `Region and city are not columns in the source; they come from ${ONERM.mapping} (assumption to confirm).` },
     { alert: true, text: 'Opportunity figures (qualified, high-priority, contacted, conversion, funnel) are not in the source and are not shown.' },
@@ -500,7 +521,7 @@ export function RmBulletin({ area, onClose }) {
           { label: 'Active accounts', value: num(sel.accounts), note: `${num(sel.branches)} branches` },
           { label: 'Plafond', value: rpB(sel.plafondB), note: 'Active accounts' },
           { label: 'Outstanding', value: rpB(sel.outstandingB), note: 'Active accounts' },
-          { label: 'Potential issues', value: num(sel.issues), note: `${ONERM.erWithResults.length} of 10 ERs have results`, alert: sel.issues > 0 },
+          { label: 'Potential issues', value: num(selIssues), note: `${ONERM.erWithResults.length} of 10 ERs have results`, alert: selIssues > 0 },
         ]}
       />
 

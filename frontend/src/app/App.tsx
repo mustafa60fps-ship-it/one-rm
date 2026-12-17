@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, type ComponentType } from 'react';
+import type { Go, ScreenId, ScreenProps } from '../types/navigation';
+import type { Overview } from '../features/home/types';
 import './App.css';
 import { KprAudit, KprCollection, PersonalLoanAudit, KPR_TABS } from '../features/mortgage/MortgagePages';
 import { PageTabs } from '../components/charts';
@@ -16,7 +18,7 @@ import { modules } from '../features/home/data';
 import { ONERM } from '../features/onerm/data/rmRegionData';
 
 /* Screen 1: Main menu */
-function MainMenu({ go }) {
+function MainMenu({ go }: { go: Go }) {
   return (
     <Page
       title="One workspace. Three analytical views."
@@ -41,13 +43,13 @@ function MainMenu({ go }) {
   );
 }
 
-/* Screen 2: CA Platform is the ER dashboard (src/erPage.js) */
+/* Screen 2: CA Platform is the ER dashboard (features/er/ErDashboard.tsx) */
 
 /* Screen 3: One RM Analytics
-   Every One RM number comes from the One RM dataset via scripts/build_onerm_data.py (src/rmRegionData.js).
+   Every One RM number comes from the One RM dataset via backend/scripts/build_onerm_data.py (features/onerm/data/rmRegionData.ts).
    Figures the dataset does not have are shown as "Not in data", never typed in. */
 
-const rpB = (b) => (b >= 1000 ? `Rp ${(b / 1000).toFixed(2)} T` : `Rp ${b.toFixed(1)} B`);
+const rpB = (b: number) => (b >= 1000 ? `Rp ${(b / 1000).toFixed(2)} T` : `Rp ${b.toFixed(1)} B`);
 const RM_AREAS = ['All areas', ...ONERM.regions.map((r) => r.name)];
 const RM_TOTAL = {
   name: 'All areas',
@@ -57,7 +59,8 @@ const RM_TOTAL = {
   outstandingB: ONERM.regions.reduce((s, r) => s + r.outstandingB, 0),
   issues: ONERM.regions.reduce((s, r) => s + (r.issues || 0), 0),
 };
-const rmFigures = (area) => (area === 'All areas' ? RM_TOTAL : ONERM.regions.find((r) => r.name === area) || RM_TOTAL);
+type OneRmRegion = (typeof ONERM.regions)[number];
+const rmFigures = (area: string): Omit<OneRmRegion, 'issues'> & { issues: number | null } => (area === 'All areas' ? RM_TOTAL : ONERM.regions.find((r) => r.name === area) || RM_TOTAL);
 
 function SourceNote() {
   return (
@@ -76,7 +79,7 @@ const RM_TABS = [
   { screen: 'sample', label: 'Sample' },
 ];
 
-function RmAnalytics({ go, rmArea: area, setRmArea: setArea }) {
+function RmAnalytics({ go, rmArea: area, setRmArea: setArea }: ScreenProps) {
   const f = rmFigures(area);
   const [bulletin, setBulletin] = useState(false);
   const [tab, setTab] = useState('dashboard');
@@ -151,24 +154,24 @@ function RmAnalytics({ go, rmArea: area, setRmArea: setArea }) {
 
 /* Screen 3a: One RM Analytics region list (sortable rows) */
 
-const SORTS = [
+const SORTS: { key: 'plafondB' | 'outstandingB' | 'issues'; label: string }[] = [
   { key: 'plafondB', label: 'Sort by Plafond' },
   { key: 'outstandingB', label: 'Sort by Outstanding' },
   { key: 'issues', label: 'Sort by Potential Issue' },
 ];
 
-function RmRegionList({ go, setRmArea }) {
-  const [sortKey, setSortKey] = useState('plafondB');
+function RmRegionList({ go, setRmArea }: ScreenProps) {
+  const [sortKey, setSortKey] = useState<(typeof SORTS)[number]['key']>('plafondB');
   const [desc, setDesc] = useState(true);
 
-  const pickSort = (key) => {
+  const pickSort = (key: typeof sortKey) => {
     if (key === sortKey) setDesc(!desc);
     else { setSortKey(key); setDesc(true); }
   };
 
-  const val = (r) => r[sortKey] ?? -1;
+  const val = (r: OneRmRegion) => (r[sortKey] as number | null) ?? -1;
   const rows = [...ONERM.regions].sort((x, y) => (desc ? val(y) - val(x) : val(x) - val(y)));
-  const open = (area) => { setRmArea(area); go('rm'); };
+  const open = (area: string) => { setRmArea(area); go('rm'); };
 
   return (
     <Page
@@ -233,8 +236,8 @@ function RmRegionList({ go, setRmArea }) {
 }
 
 /* Screen 4: Region selection */
-function SelectRegion({ go }) {
-  const { data, loading, error, reload } = useApiData('/api/v1/consumer-lending/overview/');
+function SelectRegion({ go }: ScreenProps) {
+  const { data, loading, error, reload } = useApiData<Overview>('/api/v1/consumer-lending/overview/');
   const regions = data?.regions || [];
 
   return (
@@ -262,8 +265,8 @@ function SelectRegion({ go }) {
 }
 
 /* Screen 5: Consumer lending regional dashboard */
-function Regional({ go, region }) {
-  const { data, loading, error, reload } = useApiData(
+function Regional({ go, region }: ScreenProps) {
+  const { data, loading, error, reload } = useApiData<Overview>(
     `/api/v1/consumer-lending/overview/?region=${encodeURIComponent(region)}`,
   );
   const regional = data?.regional;
@@ -306,8 +309,8 @@ function Regional({ go, region }) {
 }
 
 /* Screen 6: Product selection */
-function SelectProduct({ go }) {
-  const { data, loading, error, reload } = useApiData('/api/v1/consumer-lending/overview/');
+function SelectProduct({ go }: ScreenProps) {
+  const { data, loading, error, reload } = useApiData<Overview>('/api/v1/consumer-lending/overview/');
   const products = data?.products || [];
 
   return (
@@ -332,7 +335,7 @@ function SelectProduct({ go }) {
               className="tile-link product-link"
               style={{ color: COLORS[p.color] }}
               disabled={!p.target}
-              onClick={() => go(p.target)}
+              onClick={() => p.target && go(p.target)}
             >
               {p.target ? 'Open dashboard ›' : 'Coming soon'}
             </button>
@@ -344,8 +347,8 @@ function SelectProduct({ go }) {
 }
 
 /* Screen 7: Mortgage performance */
-function Mortgage({ go, region }) {
-  const { data, loading, error, reload } = useApiData(
+function Mortgage({ go, region }: ScreenProps) {
+  const { data, loading, error, reload } = useApiData<Overview>(
     `/api/v1/consumer-lending/overview/?region=${encodeURIComponent(region)}`,
   );
   const mortgage = data?.mortgage;
@@ -380,7 +383,7 @@ function Mortgage({ go, region }) {
   );
 }
 
-const SCREENS = {
+const SCREENS: Record<ScreenId, ComponentType<ScreenProps>> = {
   menu: MainMenu,
   ca: ErDashboard,
   rm: RmAnalytics,
@@ -396,12 +399,12 @@ const SCREENS = {
 };
 
 export default function App() {
-  const [screen, setScreen] = useState('menu');
+  const [screen, setScreen] = useState<ScreenId>('menu');
   const [region, setRegion] = useState('Jakarta');
   const [rmArea, setRmArea] = useState('All areas');
   const [kprRegion, setKprRegion] = useState('All regions');
 
-  const go = (next, newRegion) => {
+  const go: Go = (next, newRegion) => {
     if (newRegion) setRegion(newRegion);
     setScreen(next);
     window.scrollTo(0, 0);

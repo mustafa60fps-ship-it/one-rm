@@ -1,5 +1,6 @@
-// CA Platform: ER dashboard. Fetched from Django backend /api/v1/er/dashboard/.
-import { useMemo, useState } from 'react';
+// CA Platform: ER dashboard. Fetched from the backend /api/v1/er/dashboard/.
+import { useMemo, useState, type ReactNode } from 'react';
+import type { Go } from '../../types/navigation';
 import { Page, ApiNotice, COLORS } from '../../components/ui';
 import { Section, SampleTag, VBars, TrackBars, DataTable, Slicer, LineTrend, DonutChart } from '../../components/charts';
 import { useApiData } from '../../lib/api';
@@ -11,13 +12,13 @@ const SCOPES = ['CCER', 'CDER', 'DBER', 'FDER', 'OPER', 'RR', 'SYER'];
 const SBUS = ['Cons Liability', 'Corporate Service', 'Credit Card', 'Mortgage', 'No Product', 'Personal Loan', 'Syariah Staff Loan'];
 const CLASSES = ['Increasing', 'Decreasing', 'Stable'];
 // Fixed colour per SBU (as in the reference donut), so colours don't shift when filters change
-const SBU_COLOR = {
+const SBU_COLOR: Record<string, string> = {
   Mortgage: '#6e1f1b', 'Personal Loan': '#a3302a', 'Corporate Service': '#d9473c', 'Credit Card': '#eba59d',
   'Syariah Staff Loan': '#b5aea8', 'Cons Liability': '#4a1512', 'No Product': '#d8cfc9',
 };
 
 // Classification from the quarter-on-quarter change in flagged accounts (Q2 2026 -> Q3 2026)
-function classify(e) {
+function classify(e: any) {
   const [, , q2, q3] = e.cases;
   if (!q2) return q3 > 0 ? 'Increasing' : 'Stable';
   const t = (q3 - q2) / q2;
@@ -35,7 +36,7 @@ const MATRIX = [
   { factor: 'Never Reviewed', rows: [['Yes', 10]] },
 ];
 
-function scoreEr(e) {
+function scoreEr(e: any) {
   const [, , q2, q3] = e.cases;
   const total = e.newAccount + e.recurringAccount;
   const trend = q2 ? (q3 - q2) / q2 : q3 ? 1 : 0;
@@ -53,7 +54,7 @@ function scoreEr(e) {
   };
 }
 
-function StatCard({ value, label, accent }) {
+function StatCard({ value, label, accent }: { value: ReactNode; label: ReactNode; accent?: boolean }) {
   return (
     <div className={'er-card' + (accent ? ' er-card-accent' : '')}>
       <div className="er-card-value">{value}</div>
@@ -62,14 +63,14 @@ function StatCard({ value, label, accent }) {
   );
 }
 
-const pct1 = (n, d) => (d ? ((n / d) * 100).toFixed(1) : '0.0');
+const pct1 = (n: number, d: number) => (d ? ((n / d) * 100).toFixed(1) : '0.0');
 
-function downloadCsv(rows, currentQuarter) {
+function downloadCsv(rows: any, currentQuarter: any) {
   const head = ['Rank', 'ER Code', 'ER Scope', 'SBU Flag', 'Classification', 'Description', 'Growth', 'Volume', 'False Positive',
     'Regulatory', 'Financial', 'Historical', 'Score', 'Total Account', 'Selected ER'];
-  const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const esc = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
   const lines = [head.map(esc).join(',')].concat(
-    rows.map((r) => [r.rank, r.code, r.scope, r.sbu, r.classification, r.description, r.sGrowth, r.sVolume, r.sFalsePositive,
+    rows.map((r: any) => [r.rank, r.code, r.scope, r.sbu, r.classification, r.description, r.sGrowth, r.sVolume, r.sFalsePositive,
       r.sRegulatory, r.sFinancial, r.sHistorical, r.score, r.total, r.selected ? 'Yes' : 'No'].map(esc).join(',')),
   );
   const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -85,7 +86,7 @@ function downloadCsv(rows, currentQuarter) {
 
 /* ---------- Page ---------- */
 
-export function ErDashboard({ go }) {
+export function ErDashboard({ go }: { go: Go }) {
   const [scope, setScope] = useState(() => new Set(SCOPES));
   const [sbu, setSbu] = useState(() => new Set(SBUS));
   const [cls, setCls] = useState(() => new Set(CLASSES));
@@ -93,40 +94,40 @@ export function ErDashboard({ go }) {
   const { data: erData, loading, error, reload } = useApiData('/api/v1/er/dashboard/');
 
   const ers = useMemo(
-    () => (erData?.ers || []).map((e) => ({ ...e, classification: classify(e), ...scoreEr(e) })),
+    () => (erData?.ers || []).map((e: any) => ({ ...e, classification: classify(e), ...scoreEr(e) })),
     [erData],
   );
   const cq = erData?.currentQuarter || '';
 
   const v = useMemo(() => {
-    const filtered = ers.filter((e) => scope.has(e.scope) && sbu.has(e.sbu) && cls.has(e.classification));
-    const active = filtered.filter((e) => e.cases[3] > 0);
-    const remaining = active.filter((e) => !e.auditedLast3Q);
-    const selectedSet = new Set(remaining.filter((e) => e.score >= SELECT_SCORE).map((e) => e.code));
+    const filtered = ers.filter((e: any) => scope.has(e.scope) && sbu.has(e.sbu) && cls.has(e.classification));
+    const active = filtered.filter((e: any) => e.cases[3] > 0);
+    const remaining = active.filter((e: any) => !e.auditedLast3Q);
+    const selectedSet = new Set(remaining.filter((e: any) => e.score >= SELECT_SCORE).map((e: any) => e.code));
     const ranked = [...active]
       .sort((a, b) => b.score - a.score || b.total - a.total || a.code.localeCompare(b.code))
       .map((e, i) => ({ ...e, rank: i + 1, selected: selectedSet.has(e.code) }));
     const selected = ranked.filter((e) => e.selected);
-    const count = (arr, f) => arr.filter(f).length;
-    const byClass = Object.fromEntries(CLASSES.map((c) => [c, count(filtered, (e) => e.classification === c)]));
-    const sbuDist = SBUS.map((s) => ({ label: s, value: count(selected, (e) => e.sbu === s) }))
+    const count = (arr: any, f: any) => arr.filter(f).length;
+    const byClass = Object.fromEntries(CLASSES.map((c) => [c, count(filtered, (e: any) => e.classification === c)]));
+    const sbuDist = SBUS.map((s) => ({ label: s, value: count(selected, (e: any) => e.sbu === s) }))
       .filter((s) => s.value > 0)
       .sort((a, b) => b.value - a.value);
-    const top = (key) => [...filtered].sort((a, b) => b[key] - a[key] || a.code.localeCompare(b.code)).slice(0, 10);
+    const top = (key: any) => [...filtered].sort((a, b) => b[key] - a[key] || a.code.localeCompare(b.code)).slice(0, 10);
     return {
       filtered, active, remaining, ranked, selected, byClass, sbuDist,
-      noAccount: count(filtered, (e) => e.cases[3] === 0),
-      proposed: count(filtered, (e) => e.proposedReview),
-      tested: count(filtered, (e) => e.tested),
-      fpEr: count(filtered, (e) => e.falsePositive > 0),
-      recurringEr: count(filtered, (e) => e.recurringAccount > 0),
-      exposure: filtered.reduce((s, e) => s + e.exposureB, 0),
-      needConfirmation: count(selected, (e) => e.needConfirmation),
-      issue: count(selected, (e) => e.issue),
+      noAccount: count(filtered, (e: any) => e.cases[3] === 0),
+      proposed: count(filtered, (e: any) => e.proposedReview),
+      tested: count(filtered, (e: any) => e.tested),
+      fpEr: count(filtered, (e: any) => e.falsePositive > 0),
+      recurringEr: count(filtered, (e: any) => e.recurringAccount > 0),
+      exposure: filtered.reduce((s: any, e: any) => s + e.exposureB, 0),
+      needConfirmation: count(selected, (e: any) => e.needConfirmation),
+      issue: count(selected, (e: any) => e.issue),
       topFp: top('falsePositive'),
       topRecurring: top('recurringIssue'),
       topNew: top('newAccount'),
-      trend: (erData?.quarters || []).map((q, i) => ({ label: q, value: count(filtered, (e) => e.cases[i] > 0) })),
+      trend: (erData?.quarters || []).map((q: any, i: number) => ({ label: q, value: count(filtered, (e: any) => e.cases[i] > 0) })),
     };
   }, [ers, erData, scope, sbu, cls]);
 
@@ -140,12 +141,12 @@ export function ErDashboard({ go }) {
 
   const total = v.filtered.length;
   // One shade per class: dark red Increasing, red Stable, pink Decreasing (dark label on the pink bar)
-  const BREAKDOWN_SHADES = { Increasing: '#8e1b20', Stable: '#c8323a', Decreasing: '#f2a7b3' };
+  const BREAKDOWN_SHADES: Record<string, string> = { Increasing: '#8e1b20', Stable: '#c8323a', Decreasing: '#f2a7b3' };
   const breakdown = ['Increasing', 'Stable', 'Decreasing'].map((c) => ({
     label: c, value: v.byClass[c], color: BREAKDOWN_SHADES[c], textColor: c === 'Decreasing' ? '#7d1f24' : undefined,
   }));
-  const breakdownFmt = (x) => `${x} (${total ? Math.round((x / total) * 100) : 0}%)`;
-  const found = ers.find((e) => e.code.toLowerCase() === query.trim().toLowerCase());
+  const breakdownFmt = (x: any) => `${x} (${total ? Math.round((x / total) * 100) : 0}%)`;
+  const found = ers.find((e: any) => e.code.toLowerCase() === query.trim().toLowerCase());
 
   const scopeSlicer = <Slicer title="ER Scope" items={SCOPES} selected={scope} onChange={setScope} />;
   const sbuSlicer = <Slicer title="SBU Flag" items={SBUS} selected={sbu} onChange={setSbu} />;
@@ -163,7 +164,7 @@ export function ErDashboard({ go }) {
   return (
     <Page title="ER Dashboard" subtitle={`Position: ${cq}`} backLabel="Back to main menu" onBack={() => go('menu')}>
       <div className="sample-banner">
-        <SampleTag text="Dummy data" /> Served via Django API (/api/v1/er/dashboard/) until real ER tables are connected in PostgreSQL.
+        <SampleTag text="Dummy data" /> Served via the API (/api/v1/er/dashboard/) until real ER tables are connected in PostgreSQL.
       </div>
 
       {/* ---------------- Executive Summary ---------------- */}
@@ -210,7 +211,7 @@ export function ErDashboard({ go }) {
                   { key: 'sRegulatory', label: 'Regulatory' },
                   { key: 'sFinancial', label: 'Financial' },
                   { key: 'sHistorical', label: 'Historical' },
-                  { key: 'score', label: 'Score', format: (x) => <strong>{x}</strong>, heat: (x, r) => (r.selected ? 'bad' : null) },
+                  { key: 'score', label: 'Score', format: (x) => <strong>{x}</strong>, heat: (_x, r) => (r.selected ? 'bad' : null) },
                 ]}
               />
             </div>
@@ -262,7 +263,7 @@ export function ErDashboard({ go }) {
             ['Top 10 False Positive ER', 'False Positive', v.topFp, 'falsePositive'],
             ['Top 10 Recurring Issue ER', 'Recurring Issue', v.topRecurring, 'recurringIssue'],
             ['Top 10 New ER', 'New Account', v.topNew, 'newAccount'],
-          ].map(([title, col, rows, key]) => (
+          ].map(([title, col, rows, key]) => [title, col, rows, key] as [string, string, any[], string]).map(([title, col, rows, key]) => (
             <div key={title} className="sub-panel">
               <h3 className="er-top-title">{title}</h3>
               <DataTable
@@ -291,7 +292,7 @@ export function ErDashboard({ go }) {
               aria-label="ER Code"
             />
             <datalist id="er-codes">
-              {ers.map((e) => <option key={e.code} value={e.code} />)}
+              {ers.map((e: any) => <option key={e.code} value={e.code} />)}
             </datalist>
           </label>
           <span className="er-chevron" aria-hidden>›</span>

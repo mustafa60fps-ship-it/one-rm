@@ -12,12 +12,12 @@ export interface ChartItem { label: string; value: number; color?: string; textC
 /* ---------- Section frame ---------- */
 
 export function Section({ n, title, sample, tag, children }: {
-  n: ReactNode; title: ReactNode; sample?: boolean | string; tag?: ReactNode; children?: ReactNode;
+  n?: ReactNode; title: ReactNode; sample?: boolean | string; tag?: ReactNode; children?: ReactNode;
 }) {
   return (
     <section className="audit-section">
       <h2 className="audit-section-title">
-        {n}. {title}
+        {n != null && `${n}. `}{title}
         {tag && <span className="section-tag">{tag}</span>}
         {sample && <SampleTag text={sample === true ? undefined : sample} />}
       </h2>
@@ -260,7 +260,8 @@ export function TrackBars<T extends ChartItem>({ items, max, format = plain, col
 // columns: [{ key, label, align, format(v, row), heat(v, row) -> 'good' | 'warn' | 'bad' }]
 export interface Column<T> {
   key: string; label: ReactNode; align?: 'left' | 'right';
-  format?: (v: any, row: T) => ReactNode; heat?: (v: any, row: T) => Heat | null | undefined | false | '';
+  format?: (v: any, row: T & Record<string, any>) => ReactNode;
+  heat?: (v: any, row: T & Record<string, any>) => Heat | null | undefined | false | '';
 }
 
 export function DataTable<T extends object>({ columns, rows, keyField = 'name' }: {
