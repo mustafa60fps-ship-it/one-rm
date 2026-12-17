@@ -1,8 +1,8 @@
-// CA Platform: ER dashboard. Runs on DUMMY data (src/erData.js) until real ER data is connected.
+// CA Platform: ER dashboard. Fetched from Django backend /api/v1/er/dashboard/.
 import { useMemo, useState } from 'react';
-import { Page, COLORS } from './components';
+import { Page, ApiNotice, COLORS } from './components';
 import { Section, SampleTag, VBars, TrackBars, DataTable, Slicer, LineTrend, DonutChart } from './auditComponents';
-import erData from './erData';
+import { useApiData } from './api';
 
 /* ---------- Rules (change here; keep scripts/build_er_dummy.py in step) ---------- */
 
@@ -53,11 +53,6 @@ function scoreEr(e) {
   };
 }
 
-const ERS = erData.ers.map((e) => ({ ...e, classification: classify(e), ...scoreEr(e) }));
-const CQ = erData.currentQuarter;
-
-/* ---------- Small pieces ---------- */
-
 function StatCard({ value, label, accent }) {
   return (
     <div className={'er-card' + (accent ? ' er-card-accent' : '')}>
@@ -69,7 +64,7 @@ function StatCard({ value, label, accent }) {
 
 const pct1 = (n, d) => (d ? ((n / d) * 100).toFixed(1) : '0.0');
 
-function downloadCsv(rows) {
+function downloadCsv(rows, currentQuarter) {
   const head = ['Rank', 'ER Code', 'ER Scope', 'SBU Flag', 'Classification', 'Description', 'Growth', 'Volume', 'False Positive',
     'Regulatory', 'Financial', 'Historical', 'Score', 'Total Account', 'Selected ER'];
   const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
@@ -77,11 +72,11 @@ function downloadCsv(rows) {
     rows.map((r) => [r.rank, r.code, r.scope, r.sbu, r.classification, r.description, r.sGrowth, r.sVolume, r.sFalsePositive,
       r.sRegulatory, r.sFinancial, r.sHistorical, r.score, r.total, r.selected ? 'Yes' : 'No'].map(esc).join(',')),
   );
-  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `ER_Ranking_${CQ.replace(' ', '_')}.csv`;
+  a.download = `ER_Ranking_${(currentQuarter || 'export').replace(' ', '_')}.csv`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -95,9 +90,16 @@ export function ErDashboard({ go }) {
   const [sbu, setSbu] = useState(() => new Set(SBUS));
   const [cls, setCls] = useState(() => new Set(CLASSES));
   const [query, setQuery] = useState('CDER006_003');
+  const { data: erData, loading, error, reload } = useApiData('/api/v1/er/dashboard/');
+
+  const ers = useMemo(
+    () => (erData?.ers || []).map((e) => ({ ...e, classification: classify(e), ...scoreEr(e) })),
+    [erData],
+  );
+  const cq = erData?.currentQuarter || '';
 
   const v = useMemo(() => {
-    const filtered = ERS.filter((e) => scope.has(e.scope) && sbu.has(e.sbu) && cls.has(e.classification));
+    const filtered = ers.filter((e) => scope.has(e.scope) && sbu.has(e.sbu) && cls.has(e.classification));
     const active = filtered.filter((e) => e.cases[3] > 0);
     const remaining = active.filter((e) => !e.auditedLast3Q);
     const selectedSet = new Set(remaining.filter((e) => e.score >= SELECT_SCORE).map((e) => e.code));
@@ -124,14 +126,22 @@ export function ErDashboard({ go }) {
       topFp: top('falsePositive'),
       topRecurring: top('recurringIssue'),
       topNew: top('newAccount'),
-      trend: erData.quarters.map((q, i) => ({ label: q, value: count(filtered, (e) => e.cases[i] > 0) })),
+      trend: (erData?.quarters || []).map((q, i) => ({ label: q, value: count(filtered, (e) => e.cases[i] > 0) })),
     };
-  }, [scope, sbu, cls]);
+  }, [ers, erData, scope, sbu, cls]);
+
+  if (!erData) {
+    return (
+      <Page title="ER Dashboard" subtitle="CA Platform" backLabel="Back to main menu" onBack={() => go('menu')}>
+        <ApiNotice loading={loading} error={error} onRetry={reload} />
+      </Page>
+    );
+  }
 
   const total = v.filtered.length;
   const breakdown = ['Increasing', 'Stable', 'Decreasing'].map((c) => ({ label: c, value: v.byClass[c] }));
   const breakdownFmt = (x) => `${x} (${total ? Math.round((x / total) * 100) : 0}%)`;
-  const found = ERS.find((e) => e.code.toLowerCase() === query.trim().toLowerCase());
+  const found = ers.find((e) => e.code.toLowerCase() === query.trim().toLowerCase());
 
   const scopeSlicer = <Slicer title="ER Scope" items={SCOPES} selected={scope} onChange={setScope} />;
   const sbuSlicer = <Slicer title="SBU Flag" items={SBUS} selected={sbu} onChange={setSbu} />;
@@ -147,10 +157,9 @@ export function ErDashboard({ go }) {
   );
 
   return (
-    <Page title="ER Dashboard" subtitle={`Position: ${CQ}`} backLabel="Back to main menu" onBack={() => go('menu')}>
+    <Page title="ER Dashboard" subtitle={`Position: ${cq}`} backLabel="Back to main menu" onBack={() => go('menu')}>
       <div className="sample-banner">
-        <SampleTag text="Dummy data" /> No ER data is connected yet. All ERs on this page are dummy records
-        (scripts/build_er_dummy.py); slicers, scores and rankings are calculated from them.
+        <SampleTag text="Dummy data" /> Served via Django API (/api/v1/er/dashboard/) until real ER tables are connected in PostgreSQL.
       </div>
 
       {/* ---------------- Executive Summary ---------------- */}
@@ -161,8 +170,8 @@ export function ErDashboard({ go }) {
           <div className="sub-panel er-highlights">
             {[
               ['ER with No Account', v.noAccount],
-              [`ER Proposed Review ${CQ}`, v.proposed],
-              [`ER Tested in ${CQ}`, v.tested],
+              [`ER Proposed Review ${cq}`, v.proposed],
+              [`ER Tested in ${cq}`, v.tested],
             ].map(([label, n], i) => (
               <div key={label} className="er-highlight">
                 <span className="rank rank-first">{i + 1}</span>
@@ -233,7 +242,7 @@ export function ErDashboard({ go }) {
                   ? <>Based on the criteria, the sample mostly are from <strong>{v.sbuDist[0].label}</strong> with a total of <strong>{v.sbuDist[0].value} ER</strong></>
                   : 'Based on the criteria, no ER is selected as sample.'}
               </p>
-              <button className="er-generate" onClick={() => downloadCsv(v.ranked)} disabled={!v.ranked.length}>
+              <button className="er-generate" onClick={() => downloadCsv(v.ranked, cq)} disabled={!v.ranked.length}>
                 Generate ER
               </button>
             </div>
@@ -278,7 +287,7 @@ export function ErDashboard({ go }) {
               aria-label="ER Code"
             />
             <datalist id="er-codes">
-              {ERS.map((e) => <option key={e.code} value={e.code} />)}
+              {ers.map((e) => <option key={e.code} value={e.code} />)}
             </datalist>
           </label>
           <span className="er-chevron" aria-hidden>›</span>
