@@ -31,10 +31,40 @@ export function Page({ title, subtitle, backLabel, onBack, children }: {
           )}
         </div>
         {children}
-        <p className="footnote">Illustrative dashboard mock-up</p>
+        <p className="footnote">Connected to Django Analytics API</p>
       </div>
     </div>
   );
+}
+
+/* ---------- API loading / error notice ---------- */
+
+export function ApiNotice({ loading, error, onRetry, source, sourceMode }) {
+  if (error) {
+    return (
+      <div className="api-banner api-banner-error" role="alert">
+        <span>
+          Failed to load backend API: <strong>{error}</strong>. Start the API with: npm run api (port 8000).
+        </span>
+        {onRetry && (
+          <button className="link-btn" onClick={onRetry}>
+            Retry
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (loading) {
+    return <div className="api-banner">Loading data from the backend…</div>;
+  }
+  if (source) {
+    return (
+      <div className="api-source-pill">
+        Source: <strong>{source}</strong> ({sourceMode === 'db' ? 'PostgreSQL / DB' : 'Excel'})
+      </div>
+    );
+  }
+  return null;
 }
 
 /* ---------- Filter chips ---------- */

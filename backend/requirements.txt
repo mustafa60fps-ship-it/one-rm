@@ -1,5 +1,8 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
-pandas
-openpyxl
-pyodbc  # only for DATA_SOURCE = 'database'
+sqlalchemy>=2.0
+pandas>=2.0
+openpyxl>=3.1
+python-dotenv>=1.0
+psycopg[binary]>=3.2   # only for DB_ENGINE=postgresql
+pyodbc                 # only for DATA_SOURCE = 'database' in scripts/db_settings.py (SQL Server)

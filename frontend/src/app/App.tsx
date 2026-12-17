@@ -8,12 +8,11 @@ import { ExportButton, RmBulletin } from '../features/bulletin/Bulletin';
 import { ErBreakdown } from '../features/onerm/ErBreakdown';
 import { SampleTab } from '../features/onerm/SampleTab';
 import { AuditeeProfile } from '../features/onerm/AuditeeProfile';
+import { useApiData } from '../lib/api';
 import {
-  Page, FilterChips, KpiRow, Panel, HBars, Donut, ActionList, Icon, COLORS,
+  Page, FilterChips, KpiRow, Panel, HBars, Donut, ActionList, Icon, ApiNotice, COLORS,
 } from '../components/ui';
-import {
-  modules, regions, regional, products, mortgage,
-} from '../features/home/data';
+import { modules } from '../features/home/data';
 import { ONERM } from '../features/onerm/data/rmRegionData';
 
 /* Screen 1: Main menu */
@@ -162,7 +161,6 @@ function RmRegionList({ go, setRmArea }) {
   const [sortKey, setSortKey] = useState('plafondB');
   const [desc, setDesc] = useState(true);
 
-  // Clicking the active sort again flips the order
   const pickSort = (key) => {
     if (key === sortKey) setDesc(!desc);
     else { setSortKey(key); setDesc(true); }
@@ -236,6 +234,9 @@ function RmRegionList({ go, setRmArea }) {
 
 /* Screen 4: Region selection */
 function SelectRegion({ go }) {
+  const { data, loading, error, reload } = useApiData('/api/v1/consumer-lending/overview/');
+  const regions = data?.regions || [];
+
   return (
     <Page
       title="Select a region"
@@ -243,6 +244,7 @@ function SelectRegion({ go }) {
       backLabel="Back to main menu"
       onBack={() => go('menu')}
     >
+      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
       <div className="tile-grid">
         {regions.map((r) => (
           <button key={r.name} className="tile" style={{ borderLeftColor: COLORS[r.color] }} onClick={() => go('regional', r.name)}>
@@ -261,40 +263,53 @@ function SelectRegion({ go }) {
 
 /* Screen 5: Consumer lending regional dashboard */
 function Regional({ go, region }) {
+  const { data, loading, error, reload } = useApiData(
+    `/api/v1/consumer-lending/overview/?region=${encodeURIComponent(region)}`,
+  );
+  const regional = data?.regional;
+
   return (
     <Page
       title="Consumer Lending | Regional dashboard"
-      subtitle={`${region} • Oct 2026 • All branches`}
+      subtitle={`${regional?.region || region} • ${data?.asOf || ''} • All branches`}
       backLabel="Change region"
       onBack={() => go('regions')}
     >
-      <FilterChips items={regional.filters} />
-      <KpiRow items={regional.kpis} />
-      <div className="grid-1-1">
-        <Panel title="Product portfolio mix" subtitle="Outstanding balance | Rp trillion">
-          <HBars items={regional.products} mode="track" max={25} format={(v) => v.toFixed(1)} />
-        </Panel>
-        <Panel
-          title="Branch performance"
-          subtitle={`New bookings vs target (line = ${regional.branchTarget}%) | top 5 branches`}
-          footer={<button className="link-btn panel-link" onClick={() => go('products')}>Select product ›</button>}
-        >
-          <HBars
-            items={regional.branches}
-            mode="track"
-            max={120}
-            format={(v) => v + '%'}
-            target={regional.branchTarget}
-            colorFor={(b) => (b.value >= regional.branchTarget ? 'green' : 'orange')}
-          />
-        </Panel>
-      </div>
+      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
+      {regional && (
+        <>
+          <FilterChips items={regional.filters} />
+          <KpiRow items={regional.kpis} />
+          <div className="grid-1-1">
+            <Panel title="Product portfolio mix" subtitle="Outstanding balance | Rp trillion">
+              <HBars items={regional.products} mode="track" format={(v) => Number(v).toFixed(2)} />
+            </Panel>
+            <Panel
+              title="Branch performance"
+              subtitle={`Relative outstanding vs regional branch average (line = ${regional.branchTarget}%) | top branches`}
+              footer={<button className="link-btn panel-link" onClick={() => go('products')}>Select product ›</button>}
+            >
+              <HBars
+                items={regional.branches}
+                mode="track"
+                max={Math.max(120, ...regional.branches.map((b) => b.value + 10))}
+                format={(v) => v + '%'}
+                target={regional.branchTarget}
+                colorFor={(b) => (b.value >= regional.branchTarget ? 'green' : 'orange')}
+              />
+            </Panel>
+          </div>
+        </>
+      )}
     </Page>
   );
 }
 
 /* Screen 6: Product selection */
 function SelectProduct({ go }) {
+  const { data, loading, error, reload } = useApiData('/api/v1/consumer-lending/overview/');
+  const products = data?.products || [];
+
   return (
     <Page
       title="Select a product"
@@ -302,6 +317,7 @@ function SelectProduct({ go }) {
       backLabel="Back to main menu"
       onBack={() => go('menu')}
     >
+      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
       <div className="module-grid module-grid-4">
         {products.map((p) => (
           <div key={p.name} className={'module-card product-card' + (p.target ? '' : ' is-disabled')} style={{ borderTopColor: COLORS[p.color] }}>
@@ -329,27 +345,37 @@ function SelectProduct({ go }) {
 
 /* Screen 7: Mortgage performance */
 function Mortgage({ go, region }) {
+  const { data, loading, error, reload } = useApiData(
+    `/api/v1/consumer-lending/overview/?region=${encodeURIComponent(region)}`,
+  );
+  const mortgage = data?.mortgage;
+
   return (
     <Page
       title="Mortgage | Performance dashboard"
-      subtitle={`${region} • Oct 2026 • All branches`}
+      subtitle={`${data?.regional?.region || region} • ${data?.asOf || ''} • All branches`}
       backLabel="Back to product selection"
       onBack={() => go('products')}
     >
       <PageTabs tabs={KPR_TABS} active="mortgage" go={go} />
-      <FilterChips items={mortgage.filters} />
-      <KpiRow items={mortgage.kpis} />
-      <div className="grid-3">
-        <Panel title="Application funnel" subtitle="Volume and conversion through credit stages | % of previous stage">
-          <HBars items={mortgage.funnel} mode="funnel" showConversion />
-        </Panel>
-        <Panel title="Risk mix" subtitle="Outstanding balance by LTV band">
-          <Donut items={mortgage.ltv} centerValue={mortgage.ltvCenter.value} centerLabel={mortgage.ltvCenter.label} />
-        </Panel>
-        <Panel title="Key actions" subtitle="Priority items for business and risk teams">
-          <ActionList items={mortgage.actions} />
-        </Panel>
-      </div>
+      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
+      {mortgage && (
+        <>
+          <FilterChips items={mortgage.filters} />
+          <KpiRow items={mortgage.kpis} />
+          <div className="grid-3">
+            <Panel title="Portfolio funnel" subtitle="Facility breakdown | % of previous stage">
+              <HBars items={mortgage.funnel} mode="funnel" showConversion />
+            </Panel>
+            <Panel title="Risk mix" subtitle={mortgage.mixSubtitle || 'Outstanding balance distribution'}>
+              <Donut items={mortgage.ltv} centerValue={mortgage.ltvCenter.value} centerLabel={mortgage.ltvCenter.label} />
+            </Panel>
+            <Panel title="Key actions" subtitle="Priority items for business and risk teams">
+              <ActionList items={mortgage.actions} />
+            </Panel>
+          </div>
+        </>
+      )}
     </Page>
   );
 }
@@ -372,9 +398,7 @@ const SCREENS = {
 export default function App() {
   const [screen, setScreen] = useState('menu');
   const [region, setRegion] = useState('Jakarta');
-  // Area shown in the One RM Analytics cockpit (set by the region list or the dropdown)
   const [rmArea, setRmArea] = useState('All areas');
-  // Region shown on the KPR audit and collection pages
   const [kprRegion, setKprRegion] = useState('All regions');
 
   const go = (next, newRegion) => {
@@ -384,12 +408,14 @@ export default function App() {
   };
 
   const Screen = SCREENS[screen];
-  return <Screen
+  return (
+    <Screen
       go={go}
       region={region}
       rmArea={rmArea}
       setRmArea={setRmArea}
       kprRegion={kprRegion}
       setKprRegion={setKprRegion}
-    />;
+    />
+  );
 }

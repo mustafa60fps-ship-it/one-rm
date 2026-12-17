@@ -1,11 +1,11 @@
 // Consumer Lending audit pages: KPR audit, KPR collection monitoring, Personal Loan audit.
 import { useState } from 'react';
-import { Page, KpiRow, COLORS } from '../../components/ui';
+import { Page, KpiRow, ApiNotice, COLORS } from '../../components/ui';
 import {
   Section, SubPanel, SampleTag, PageTabs, RegionSelect, StackedBar, VBars, TrackBars, DataTable, RollMatrix,
 } from '../../components/charts';
 import { rp, pct, num, heatVsAvg } from '../../lib/format';
-import kprData from './data/kprData';
+import { useApiData } from '../../lib/api';
 import { kprSample, plSample } from './data/sampleData';
 import { ExportButton, MortgageBulletin } from '../bulletin/Bulletin';
 
@@ -26,7 +26,7 @@ export const KPR_TABS = [
   { screen: 'mortgage', label: 'Performance (slide view)' },
 ];
 
-function KprHeader({ go, active, kprRegion, setKprRegion }) {
+function KprHeader({ go, active, kprData, kprRegion, setKprRegion }) {
   const [bulletin, setBulletin] = useState(false);
   return (
     <>
@@ -49,10 +49,27 @@ function KprHeader({ go, active, kprRegion, setKprRegion }) {
 /* ================= KPR audit dashboard ================= */
 
 export function KprAudit({ go, kprRegion, setKprRegion }) {
-  const v = kprData.views[kprRegion];
+  const { data: kprData, loading, error, reload } = useApiData('/api/v1/kpr/dashboard/');
+  const activeRegion = kprData?.views?.[kprRegion] ? kprRegion : 'All regions';
+  const v = kprData?.views?.[activeRegion];
+
+  if (!v) {
+    return (
+      <Page
+        title="KPR Portfolio: audit dashboard"
+        subtitle="Mortgage portfolio"
+        backLabel="Back to product selection"
+        onBack={() => go('products')}
+      >
+        <PageTabs tabs={KPR_TABS} active="kprAudit" go={go} />
+        <ApiNotice loading={loading} error={error} onRetry={reload} />
+      </Page>
+    );
+  }
+
   const a = v.audit;
   const s = a.summary;
-  const nplHeat = heatVsAvg(s.npl);
+  const nplHeat = heatVsAvg(s.npl || 0.01);
   const unitLabel = v.unitLabel;
 
   const channelsByNpl = [...a.channels].sort((x, y) => y.npl - x.npl);
@@ -60,20 +77,21 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
   return (
     <Page
       title="KPR Portfolio: audit dashboard"
-      subtitle={`Mortgage portfolio${kprRegion === 'All regions' ? '' : ' • ' + kprRegion} • Source: ${kprData.source}`}
+      subtitle={`Mortgage portfolio${activeRegion === 'All regions' ? '' : ' • ' + activeRegion} • Source: ${kprData.source}`}
       backLabel="Back to product selection"
       onBack={() => go('products')}
     >
-      <KprHeader go={go} active="kprAudit" kprRegion={kprRegion} setKprRegion={setKprRegion} />
+      <KprHeader go={go} active="kprAudit" kprData={kprData} kprRegion={activeRegion} setKprRegion={setKprRegion} />
+      <ApiNotice source={kprData.source} sourceMode={kprData.sourceMode} />
 
       <Section n={1} title="Portfolio summary">
         <KpiRow
           items={[
             { label: 'Outstanding', value: rp(s.osB), note: `Plafond ${rp(s.plafonB)}`, color: 'red' },
             { label: 'Number of debtors', value: num(s.debtors), note: `${num(s.accounts)} open accounts`, color: 'navy' },
-            { label: 'NPL gross', value: pct(s.npl, 2), note: 'Kol 3-5, % of outstanding', color: 'orange' },
+            { label: 'NPL gross', value: pct(s.npl, 2), note: v.meta?.nplRule || 'Kol 4-5, % of outstanding', color: 'orange' },
             { label: 'Average interest rate', value: pct(s.rate, 2), note: 'Weighted by outstanding', color: 'navy' },
-            { label: 'Average LTV', value: pct(s.ltv, 0), note: 'Weighted by outstanding', color: 'green' },
+            { label: 'Average LTV', value: s.ltv == null ? 'N/A' : pct(s.ltv, 0), note: s.ltv == null ? 'Not in current dataset' : 'Weighted by outstanding', color: 'green' },
             { label: 'Early repayment', value: pct(a.sales.earlyPayoff), note: 'Closed before maturity, all accounts', color: 'green' },
           ]}
         />
@@ -151,7 +169,7 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
             columns={[
               { key: 'name', label: '', align: 'left' },
               { key: 'npl', label: 'NPL', format: (x) => pct(x, 2), heat: nplHeat },
-              { key: 'ltv', label: 'LTV', format: (x) => pct(x, 0) },
+              { key: 'ltv', label: 'LTV', format: (x) => (x == null ? 'N/A' : pct(x, 0)) },
               { key: 'rate', label: 'Interest', format: (x) => pct(x, 2) },
             ]}
           />
@@ -159,13 +177,15 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
         <Section n={6} title="Channel">
           <TrackBars
             items={a.channels.map((c) => ({ label: c.name, value: c.share, color: 'slate' }))}
-            max={Math.max(...a.channels.map((c) => c.share)) * 1.3}
+            max={Math.max(1, ...a.channels.map((c) => c.share)) * 1.3}
             format={(x) => pct(x, 0)}
           />
-          <p className="insight">
-            Highest NPL: <strong>{channelsByNpl[0].name} {pct(channelsByNpl[0].npl, 2)}</strong>. Lowest:{' '}
-            <strong>{channelsByNpl[channelsByNpl.length - 1].name} {pct(channelsByNpl[channelsByNpl.length - 1].npl, 2)}</strong>.
-          </p>
+          {channelsByNpl.length > 0 && (
+            <p className="insight">
+              Highest NPL: <strong>{channelsByNpl[0].name} {pct(channelsByNpl[0].npl, 2)}</strong>. Lowest:{' '}
+              <strong>{channelsByNpl[channelsByNpl.length - 1].name} {pct(channelsByNpl[channelsByNpl.length - 1].npl, 2)}</strong>.
+            </p>
+          )}
         </Section>
       </div>
 
@@ -175,7 +195,7 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
             { label: 'Booking YTD', value: rp(a.sales.ytdB), note: `${yoyText(a.sales.ytdYoy)} YoY • ${num(a.sales.ytdAccounts)} new accounts`, color: 'red' },
             { label: `Booking ${a.sales.lastMonthLabel}`, value: rp(a.sales.lastMonthB), note: `${a.sales.momPct >= 0 ? '+' : ''}${pct(a.sales.momPct, 0)} MoM • ${yoyText(a.sales.lastMonthYoy)} YoY`, color: 'navy' },
             { label: 'Early arrears, new bookings', value: pct(a.sales.earlyArrears), note: 'YTD bookings now DPD 1+', color: 'orange' },
-            { label: 'Price exception', value: pct(a.sales.exception), note: 'YTD bookings priced under the grid', color: 'orange' },
+            { label: 'Price exception', value: a.sales.exception == null ? 'N/A' : pct(a.sales.exception), note: a.sales.exception == null ? 'Pricing grid not in dataset' : 'YTD bookings priced under the grid', color: 'orange' },
           ]}
         />
         <div className="grid-1-1">
@@ -187,7 +207,7 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
                 { key: 'bookingB', label: 'Booking (Rp T)', format: osT },
                 { key: 'yoy', label: 'YoY', format: yoyText, heat: yoyHeat },
                 { key: 'accounts', label: 'Accounts', format: num },
-                { key: 'arrears', label: 'Now in arrears', format: (x) => pct(x, 1), heat: heatVsAvg(a.sales.earlyArrears) },
+                { key: 'arrears', label: 'Now in arrears', format: (x) => pct(x, 1), heat: heatVsAvg(a.sales.earlyArrears || 0.01) },
               ]}
             />
           </SubPanel>
@@ -198,8 +218,8 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
                 { key: 'name', label: 'Sales/RM', align: 'left' },
                 { key: 'bookingB', label: 'Booking (Rp B)', format: (x) => x.toFixed(1) },
                 { key: 'yoy', label: 'YoY', format: yoyText, heat: yoyHeat },
-                { key: 'arrears', label: 'In arrears', format: (x) => pct(x, 0), heat: heatVsAvg(a.sales.earlyArrears) },
-                { key: 'exception', label: 'Price exception', format: (x) => pct(x, 0), heat: heatVsAvg(a.sales.exception) },
+                { key: 'arrears', label: 'In arrears', format: (x) => pct(x, 0), heat: heatVsAvg(a.sales.earlyArrears || 0.01) },
+                { key: 'exception', label: 'Price exception', format: (x) => (x == null ? 'N/A' : pct(x, 0)), heat: (x) => (x == null || a.sales.exception == null ? null : heatVsAvg(a.sales.exception || 0.01)(x)) },
               ]}
             />
           </SubPanel>
@@ -212,7 +232,24 @@ export function KprAudit({ go, kprRegion, setKprRegion }) {
 /* ================= KPR collection monitoring ================= */
 
 export function KprCollection({ go, kprRegion, setKprRegion }) {
-  const v = kprData.views[kprRegion];
+  const { data: kprData, loading, error, reload } = useApiData('/api/v1/kpr/dashboard/');
+  const activeRegion = kprData?.views?.[kprRegion] ? kprRegion : 'All regions';
+  const v = kprData?.views?.[activeRegion];
+
+  if (!v) {
+    return (
+      <Page
+        title="KPR collection monitoring"
+        subtitle="Mortgage arrears and recovery"
+        backLabel="Back to product selection"
+        onBack={() => go('products')}
+      >
+        <PageTabs tabs={KPR_TABS} active="kprCollection" go={go} />
+        <ApiNotice loading={loading} error={error} onRetry={reload} />
+      </Page>
+    );
+  }
+
   const c = v.collection;
   const s = c.summary;
   const k = kprSample.collectionKpis;
@@ -222,11 +259,12 @@ export function KprCollection({ go, kprRegion, setKprRegion }) {
   return (
     <Page
       title="KPR collection monitoring"
-      subtitle={`Mortgage arrears and recovery${kprRegion === 'All regions' ? '' : ' • ' + kprRegion} • Source: ${kprData.source}`}
+      subtitle={`Mortgage arrears and recovery${activeRegion === 'All regions' ? '' : ' • ' + activeRegion} • Source: ${kprData.source}`}
       backLabel="Back to product selection"
       onBack={() => go('products')}
     >
-      <KprHeader go={go} active="kprCollection" kprRegion={kprRegion} setKprRegion={setKprRegion} />
+      <KprHeader go={go} active="kprCollection" kprData={kprData} kprRegion={activeRegion} setKprRegion={setKprRegion} />
+      <ApiNotice source={kprData.source} sourceMode={kprData.sourceMode} />
 
       <Section n={1} title="Collection summary">
         <KpiRow
