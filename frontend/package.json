@@ -1,0 +1,40 @@
+{
+  "name": "my-app",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "scripts": {
+    "dev": "vite",
+    "start": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "oxlint",
+    "typecheck": "tsc -b",
+    "test": "vitest",
+    "data": "cd ../backend && py scripts/build_wcl_data.py && py scripts/build_kpr_data.py && py scripts/build_rm_data.py && py scripts/build_onerm_data.py",
+    "data:wcl": "cd ../backend && py scripts/build_wcl_data.py",
+    "data:kpr": "cd ../backend && py scripts/build_kpr_data.py",
+    "data:rm": "cd ../backend && py scripts/build_rm_data.py",
+    "data:onerm": "cd ../backend && py scripts/build_onerm_data.py",
+    "db:test": "cd ../backend && py scripts/test_db_connection.py",
+    "api": "cd ../backend && py -m uvicorn app.main:app --port 8000 --reload"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/dom": "^10.4.2",
+    "vitest": "^5.1.2",
+    "jsdom": "^31.3.0"
+  }
+}
