@@ -8,6 +8,7 @@ export interface Account {
   openDate: string; dpd: number; parking: string; developer: string; devCategory: string; referal: string;
   mismatch: boolean; samples: number; cbp: string; npl: boolean; primSec: string; propType: string;
   ltv: number | null; rate: number | null; salesBranch: string; dpdBucket: string;
+  branchType: string; ers: number;
 }
 
 const M = SAMPLE_META;
@@ -52,7 +53,10 @@ export const ACCOUNTS: Account[] = ROWS.map((r) => {
     rate: r[F.rate],                              // Interest Rate (%)
     salesBranch: pick(L.salesBranch, r[F.salesBranch]), // Sales Branch RCS
     dpdBucket: pick(L.dpdBucket, r[F.dpdBucket]),       // Updated DPD
+    branchType: pick(L.branchType, r[F.branchType]),
+    ers: r[F.ers],                                      // ER flags bit mask
   };
 });
 
 export const PRODUCTS = L.product;
+export const BRANCH_TYPES = L.branchType;

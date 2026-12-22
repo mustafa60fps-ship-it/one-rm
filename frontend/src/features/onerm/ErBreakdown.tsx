@@ -24,7 +24,7 @@ interface ActualEntry { value: number; updated: string }
 type Actuals = Record<string, ActualEntry>;
 type SetActual = (where: string, erId: string, value: number | null) => void;
 
-function loadActuals(): Actuals {
+export function loadActuals(): Actuals {
   try {
     return JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null') || {};
   } catch {
@@ -65,7 +65,7 @@ interface ErTotals {
   noResult?: boolean;
 }
 
-function erTotals(er: ErDef, branches: string[], actuals: Actuals): ErTotals {
+export function erTotals(er: ErDef, branches: string[], actuals: Actuals): ErTotals {
   // The source has no result for this ER: nothing to count or check
   if (er.status !== 'result') {
     return { potential: null, actual: 0, toCheck: 0, checked: 0, checkedPotential: 0, pending: 0, noResult: true };
