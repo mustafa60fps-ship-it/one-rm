@@ -148,7 +148,7 @@ export function RmSummary({ region, openTab }) {
       <Band tab="profile" sub={`Credit quality and mix of active accounts at ${ONERM.systemDate} • bookings in the audit period`} openTab={openTab}>
         <div className="sum-stats">
           <Stat value={pct(nplOs, os)} label="NPL ratio" note={`${rp(nplOs)} • ${num(npl.length)} accounts`} alert={nplOs > 0} />
-          <Stat value={num(kol2.length)} label="Kol 2 accounts" note={`${rp(kol2Os)} • special mention • Kol 2 and above: ${num(kol2Plus.length)} accounts, ${rp(kol2PlusOs)}`} alert={kol2Plus.length > 0} />
+          <Stat value={num(kol2Plus.length)} label="Kol 2 and above accounts" note={`${rp(kol2PlusOs)} • of which Kol 2 (special mention): ${num(kol2.length)} accounts, ${rp(kol2Os)}`} alert={kol2Plus.length > 0} />
           <Stat value={num(booked.length)} label="Booked in audit period" note={`${rp(bookedPlafond)} plafond`} />
           <Stat value={topProduct ? pct(topProduct[1], plafond) : '–'} label="Top product share" note={topProduct ? topProduct[0] : 'No accounts'} />
         </div>

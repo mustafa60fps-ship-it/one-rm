@@ -20,8 +20,9 @@ test('summary shows one band per tab, with the same figures as those tabs', () =
 
   // Kolektibilitas bars: tooltip "Kol k: n accounts • outstanding"
   [1, 2, 3, 4, 5].forEach((k) => expect(html).toContain(`title="Kol ${k}: ${num(active.filter((a) => a.kol === k).length)} accounts`));
-  // Kol 2 card also gives Kol 2 and above (Kol 2-5)
-  expect(text).toContain(`Kol 2 and above: ${num(active.filter((a) => a.kol >= 2).length)} accounts`);
+  // Kol 2 and above card (Kol 2-5), with Kol 2 alone in its note
+  expect(text).toContain(`${num(active.filter((a) => a.kol >= 2).length)} Kol 2 and above accounts`);
+  expect(text).toContain(`of which Kol 2 (special mention): ${num(active.filter((a) => a.kol === 2).length)} accounts`);
   ['Sharia', 'Conventional'].forEach((t) => {
     const list = active.filter((a) => a.branchType === t);
     const tOs = list.reduce((s, a) => s + a.osJt, 0);
