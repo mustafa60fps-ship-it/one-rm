@@ -8,6 +8,7 @@ import { ExportButton, RmBulletin } from './bulletin';
 import { ErBreakdown } from './rmErSection';
 import { SampleTab } from './rmSampleTab';
 import { AuditeeProfile } from './rmAuditeeProfile';
+import { RmSummary } from './rmSummary';
 import {
   Page, FilterChips, KpiRow, Panel, HBars, Donut, ActionList, Icon, COLORS,
 } from './components';
@@ -69,9 +70,37 @@ function SourceNote() {
   );
 }
 
+// Region comparison bars; the selected area is highlighted, the rest stay muted
+function RegionBars({ area, metric, format }) {
+  const items = ONERM.regions
+    .map((r) => ({ label: r.name, value: r[metric] || 0 }))
+    .sort((a, b) => b.value - a.value);
+  return (
+    <HBars
+      items={items}
+      mode="track"
+      format={format}
+      colorFor={(i) => (area === 'All areas' || i.label === area ? 'red' : 'slate')}
+    />
+  );
+}
+
+function RmRegionCharts({ area }) {
+  return (
+    <div className="grid-1-1 sum-grid">
+      <Panel title="Outstanding by region" subtitle={`Active accounts • ${ONERM.systemDate}`}>
+        <RegionBars area={area} metric="outstandingB" format={rpB} />
+      </Panel>
+      <Panel title="Potential issues by region" subtitle={`From ${ONERM.erWithResults.length} of 10 ERs with results`}>
+        <RegionBars area={area} metric="issues" format={(v) => v.toLocaleString('en-US')} />
+      </Panel>
+    </div>
+  );
+}
+
 // Tabs inside the One RM region page
 const RM_TABS = [
-  { screen: 'dashboard', label: 'Dashboard' },
+  { screen: 'dashboard', label: 'Summary' },
   { screen: 'profile', label: 'Auditee Profile' },
   { screen: 'er', label: 'One RM Analytics Testing' },
   { screen: 'sample', label: 'Sample' },
@@ -115,28 +144,8 @@ function RmAnalytics({ go, rmArea: area, setRmArea: setArea }) {
               { label: 'Potential issues', value: f.issues == null ? 'Not in data' : f.issues.toLocaleString('en-US'), note: `From ${ONERM.erWithResults.length} of 10 ERs with results`, color: 'red' },
             ]}
           />
-          <Panel
-            title="Not in the One RM data source"
-            subtitle={`${ONERM.source} has no columns for these, so they are not shown (no numbers are made up)`}
-            footer={
-              <button
-                className="link-btn panel-link"
-                onClick={() => (area === 'All areas' ? go('regions') : go('regional', area))}
-              >
-                Consumer lending view ›
-              </button>
-            }
-          >
-            <ul className="onerm-missing">
-              {ONERM.notInSource.map((n) => (
-                <li key={n.label}>
-                  <span className="onerm-missing-label">{n.label}</span>
-                  <span className="onerm-missing-badge">Not in data</span>
-                  <span className="onerm-missing-need">Needs {n.needs}</span>
-                </li>
-              ))}
-            </ul>
-          </Panel>
+          <RmSummary region={area} openTab={setTab} />
+          <RmRegionCharts area={area} />
           <SourceNote />
         </>
       ) : tab === 'profile' ? (

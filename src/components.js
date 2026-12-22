@@ -101,7 +101,7 @@ export function HBars({ items, mode = 'funnel', max, format = (v) => v.toLocaleS
         const color = COLORS[colorFor ? colorFor(i) : i.color];
         const prev = items[idx - 1];
         return (
-          <div key={i.label} className="hbar">
+          <div key={i.label} className="hbar" title={`${i.label}: ${format(i.value)}`}>
             <span className="hbar-label">{i.label}</span>
             <div className="hbar-track">
               <div className="hbar-fill" style={{ width: pct + '%', background: color }}>

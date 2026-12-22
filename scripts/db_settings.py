@@ -10,11 +10,11 @@ How to use
   3. Switch:   set DATA_SOURCE = 'database' below (or run once with:  python scripts/build_onerm_data.py --source database)
   4. Rebuild:  python scripts/build_onerm_data.py   -> the dashboard files in src/ are rebuilt from SQL Server
 
-The view must return the SAME column names as the "Data" sheet of data/OneRMAnalyticsDummy3.xlsx.
+The view must return the SAME column names as the "Data" sheet of data/OneRMAnalyticsDummy7.xlsx.
 The full list is in sql/onerm_view_template.sql (and in ONERM_COLUMNS in build_onerm_data.py).
 """
 
-# 'excel'    = read data/OneRMAnalyticsDummy3.xlsx (prototype, dummy data)
+# 'excel'    = read data/OneRMAnalyticsDummy7.xlsx (prototype, dummy data)
 # 'database' = read the SQL Server views below
 DATA_SOURCE = 'excel'
 

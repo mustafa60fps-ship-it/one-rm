@@ -2,7 +2,7 @@
    One RM Analytics: the view the dashboard reads  (TEMPLATE, adjust the FROM part to the real tables)
 
    The dashboard needs exactly these 35 column names (same as the "Data" sheet of
-   data/OneRMAnalyticsDummy3.xlsx). One row per account, all statuses (1 = Active, 2 = Paid Off).
+   data/OneRMAnalyticsDummy7.xlsx). One row per account, all statuses (1 = Active, 2 = Paid Off).
    Types are the ones in the dummy file's Data Dictionary; the script converts text/decimal types itself.
 
    After creating the views:
@@ -24,10 +24,11 @@ SELECT
     src.[Sales RCS],                          -- nvarchar(500)
     src.[Parking Branch RCS],                 -- nvarchar(500)
     src.[Referal],                            -- nvarchar(543)
-    src.[Developer/Property Agent Name],      -- nvarchar(543)
+    src.[Developer Name],                     -- nvarchar(543)
+    src.[Property Agent Name],                -- nvarchar(543)
     src.[Developer Category],                 -- nvarchar(543)
     src.[Product_Description],                -- varchar(100)
-    src.[Facility_Purpose],                   -- nvarchar(543)
+    src.[Facility Purpose],                   -- nvarchar(543)
     src.[Kolektibilitas],                     -- char(2)
     src.[Days_Past_Due],                      -- numeric
     src.[Original_Balance_Equivalent_IDR],    -- numeric

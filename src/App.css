@@ -908,3 +908,66 @@ body.bulletin-open { overflow: hidden; }
   .ap-grid-3, .ap-grid-wide { grid-template-columns: 1fr; }
 }
 .ap-slicer .ap-chips { max-height: 132px; overflow-y: auto; padding-right: 2px; }
+
+/* One RM Summary tab (rmSummary.js): one band per tab */
+.sum-grid, .sum-band { margin-top: 20px; }
+.sum-band-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.sum-band-head .panel-sub { margin-bottom: 16px; }
+.sum-band-body { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 28px; align-items: start; }
+.sum-band-body > .sum-empty { grid-column: 1 / -1; margin: 0; }
+.sum-stats { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; }
+.sum-stat { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; }
+.sum-stat:nth-child(odd) { border-right: 1px solid var(--line); }
+.sum-stat:nth-child(n+3) { border-top: 1px solid var(--line); }
+.sum-stat b { font-size: 22px; color: var(--ink); }
+.sum-stat b.is-red { color: var(--red); }
+.sum-stat span { font-size: 12px; font-weight: 700; }
+.sum-stat em { font-size: 11px; font-style: normal; color: var(--muted); }
+.sum-list-title { margin: 16px 0 8px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.sum-col > .sum-list-title:first-child { margin-top: 0; }
+.sum-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.sum-list li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.sum-list li:first-child { padding-top: 0; }
+.sum-list li b { white-space: nowrap; }
+.sum-bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sum-bars li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 12.5px; }
+.sum-bars li > b { font-weight: 600; white-space: nowrap; }
+.sum-bars li > i { grid-column: 1 / -1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.sum-bars li > i > span { display: block; height: 100%; border-radius: 4px; }
+.sum-empty { font-size: 13px; color: var(--muted); }
+@media (max-width: 1100px) {
+  .sum-grid, .sum-band-body { grid-template-columns: 1fr; }
+}
+
+/* Sample tab: Generate Sample row */
+.sf-generate { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eeeae5; font-size: 12.5px; color: var(--muted); }
+.sf-generate .sf-stale { color: var(--red); font-weight: 600; }
+
+/* ER tab: report buttons above the breakdown table */
+.rmer-report-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 20px; }
+.rmer-report-bar .rmer-scope { margin-right: auto; }
+
+/* Auditee Profile: account-count tags on the accounts line */
+.ap-acct { font-size: 10.5px; font-weight: 600; fill: #fff; }
+
+/* ER Potential Issues Report: the ER's rule under its description */
+.bl-rule { display: block; margin-top: 0.4mm; font-size: 6.6pt; line-height: 1.25; color: var(--muted); font-weight: 400; }
+.bl-table td:has(.bl-rule) { white-space: normal; }
+
+/* ER Testing PDF: one long landscape document that runs over as many A4 pages as the accounts need */
+.bulletin-sheet.bulletin-sheet-flow { width: 297mm; height: auto; min-height: 210mm; overflow: visible; display: block; page: erflow; }
+.bulletin-sheet-flow > * + * { margin-top: 3.4mm; }
+.bl-table-dense { font-size: 7pt; }
+.bl-table-dense th { font-size: 6.4pt; }
+.bl-table-dense td { padding: 0.7mm 1.2mm; white-space: normal; vertical-align: top; }
+.bl-table-dense tr { break-inside: avoid; page-break-inside: avoid; }
+.bl-flow-foot { color: var(--muted); font-size: 7pt; border-top: 1px solid var(--line); padding-top: 2.4mm; }
+@page erflow { size: A4 landscape; margin: 10mm 0; }
+@media print { .bulletin-sheet.bulletin-sheet-flow { min-height: 0; } }
+/* account no, kol, outstanding, open date stay on one line */
+.bl-table-dense td:nth-child(4), .bl-table-dense td:nth-child(7), .bl-table-dense td:nth-child(8), .bl-table-dense td:nth-child(9) { white-space: nowrap; }
+
+/* Auditee Profile: Sharia vs Conventional row (pie, two plafond/outstanding charts, NPL cases chart) */
+.ap-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1400px) { .ap-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .ap-grid-4 { grid-template-columns: 1fr; } }

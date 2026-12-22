@@ -40,7 +40,10 @@ export const ACCOUNTS = SAMPLE_ROWS.map((r) => {
     rate: r[F.rate],                              // Interest Rate (%)
     salesBranch: pick(L.salesBranch, r[F.salesBranch]), // Sales Branch RCS
     dpdBucket: pick(L.dpdBucket, r[F.dpdBucket]),       // Updated DPD
+    branchType: pick(L.branchType, r[F.branchType]),    // Branch Type: "Sharia" | "Conventional"
+    ers: r[F.ers],                                 // ER flags: bit i = ER_LIST[i] is a potential issue (ER Testing exports)
   };
 });
 
 export const PRODUCTS = L.product;
+export const BRANCH_TYPES = L.branchType;

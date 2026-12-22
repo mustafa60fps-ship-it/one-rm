@@ -1,9 +1,9 @@
 // One RM Analytics: "Sample" tab.
 // Auditors pick and track the mortgage accounts to check: filter by location, people, risk, value and time,
-// cap the sample per branch and per sales, set the check status of each account, and download the list as Excel.
+// cap the sample per branch and per sales, click Generate Sample to build the list, and download it as Excel.
 // Data: rmSampleData.js, built by scripts/build_onerm_data.py from the One RM dataset only (no invented values).
 // Figures the dataset does not have are shown as "Not in data" (e.g. a product vs purpose mismatch flag).
-// Check status per account is kept in this browser only (localStorage) in the mock-up.
+// Check status per account (Status Pengecekan) is filled in the downloaded Excel, not stored in the app.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SAMPLE_META } from './rmSampleData';
 import { ACCOUNTS } from './rmAccounts';
@@ -20,8 +20,6 @@ const BUCKETS = [
   { id: 'gt1m', label: '> Rp 1 M', test: (os) => os > 1000 },
 ];
 const CHECK_STATUS = ['Belum Dicek', 'Sedang Dicek', 'Selesai', 'Ada Temuan'];
-const DONE = new Set(['Selesai', 'Ada Temuan']);
-const CHECK_KEY = 'oneRm.sampleCheckStatus.v1';
 const SHOW_MAX = 300;
 
 /* ---------- number formats (Indonesian style) ---------- */
@@ -80,37 +78,12 @@ function MultiSelect({ id, label, options, value, onChange, placeholder = 'All' 
   );
 }
 
-function useCheckStatus() {
-  const [map, setMap] = useState(() => {
-    try {
-      return JSON.parse(window.localStorage.getItem(CHECK_KEY)) || {};
-    } catch {
-      return {};
-    }
-  });
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(CHECK_KEY, JSON.stringify(map));
-    } catch {
-      /* storage blocked: statuses last until the page is closed */
-    }
-  }, [map]);
-  const set = (account, status) =>
-    setMap((prev) => {
-      const next = { ...prev };
-      if (status === 'Belum Dicek') delete next[account];
-      else next[account] = status;
-      return next;
-    });
-  return [map, set];
-}
-
 const uniq = (arr) => [...new Set(arr)];
 
 /* ---------- the tab ---------- */
 
 const EMPTY = {
-  cities: [], branches: [], sales: [], kols: [], statuses: [], buckets: [], checks: [],
+  cities: [], branches: [], sales: [], kols: [], statuses: [], buckets: [],
   from: M.auditFrom, to: M.auditTo, mismatchOnly: false, search: '', branchLimit: '', salesLimit: '',
 };
 
@@ -118,11 +91,14 @@ export function SampleTab({ region, setRegion, regions }) {
   const [typeId, setTypeId] = useState(M.types[0].id);
   const [f, setF] = useState(EMPTY);
   const [collapsed, setCollapsed] = useState(false);
-  const [checks, setCheck] = useCheckStatus();
+  // The table shows only a generated sample: filters, type and area as they were at the Generate click
+  const [gen, setGen] = useState(null);
   const set = (patch) => setF((prev) => ({ ...prev, ...patch }));
+  const genKey = (ff, t, r) => JSON.stringify({ ...ff, search: '', t, r }); // search stays a live view filter
+  const generate = () => setGen({ f, typeId, region, at: new Date() });
+  const stale = gen && genKey(gen.f, gen.typeId, gen.region) !== genKey(f, typeId, region);
 
   const type = M.types.find((t) => t.id === typeId);
-  const typeBit = 1 << M.types.indexOf(type);
   const wholeBank = region === 'All areas';
   const scope = wholeBank ? 'All regions' : region;
 
@@ -151,11 +127,15 @@ export function SampleTab({ region, setRegion, regions }) {
 
   // 1. pool + filters, 2. priority order, 3. branch / sales limits => the sample
   const sample = useMemo(() => {
+    if (!gen) return [];
+    const { f } = gen; // the filters as they were when Generate was clicked
+    const bit = 1 << M.types.findIndex((t) => t.id === gen.typeId);
     const kols = f.kols.map((k) => Number(k.slice(4)));
     const buckets = BUCKETS.filter((b) => f.buckets.includes(b.label));
-    const pool = inArea.filter(
+    const pool = ACCOUNTS.filter(
       (a) =>
-        (a.samples & typeBit) &&
+        (gen.region === 'All areas' || a.region === gen.region) &&
+        (a.samples & bit) &&
         (!f.cities.length || f.cities.includes(a.city)) &&
         (!f.branches.length || f.branches.includes(a.branch)) &&
         (!f.sales.length || f.sales.includes(a.sales)) &&
@@ -181,27 +161,23 @@ export function SampleTab({ region, setRegion, regions }) {
       perSales[a.sales] = (perSales[a.sales] || 0) + 1;
       return true;
     });
-  }, [inArea, typeBit, f]);
+  }, [gen]);
 
-  // View filters on top of the sample: check status and search
-  const statusOf = (a) => checks[a.account] || 'Belum Dicek';
+  // The generated sample's type and scope (the table and Excel follow these, not the live filters)
+  const gType = gen ? M.types.find((t) => t.id === gen.typeId) : type;
+  const gScope = gen && gen.region !== 'All areas' ? gen.region : 'All regions';
+
+  // Live view filter on top of the sample: search
   const q = f.search.trim().toLowerCase();
-  const rows = sample.filter(
-    (a) =>
-      (!f.checks.length || f.checks.includes(statusOf(a))) &&
-      (!q || [a.account, a.name, a.branch, a.sales, a.product].some((v) => v.toLowerCase().includes(q))),
-  );
+  const rows = sample.filter((a) => !q || [a.account, a.name, a.branch, a.sales, a.product].some((v) => v.toLowerCase().includes(q)));
 
   // Summary cards (on the sample)
   const branchCount = uniq(sample.map((a) => a.branch)).length;
   const totalOs = sample.reduce((s, a) => s + a.osJt, 0);
   const mismatchCount = sample.filter((a) => a.mismatch).length;
-  const done = sample.filter((a) => DONE.has(statusOf(a))).length;
-  const findings = sample.filter((a) => statusOf(a) === 'Ada Temuan').length;
-  const progress = sample.length ? Math.round((done / sample.length) * 100) : 0;
 
-  // Active filter chips
-  const chips = [
+  // Active filter chips (for a filter set: the live one on screen, the generated one in Excel)
+  const chipsOf = (f) => [
     ...(f.cities.length ? [{ k: 'cities', text: `City: ${f.cities.join(', ')}`, clear: { cities: [] } }] : []),
     ...(f.branches.length ? [{ k: 'branches', text: `Branch: ${f.branches.join(', ')}`, clear: { branches: [] } }] : []),
     ...(f.sales.length ? [{ k: 'sales', text: `Sales: ${f.sales.join(', ')}`, clear: { sales: [] } }] : []),
@@ -211,14 +187,15 @@ export function SampleTab({ region, setRegion, regions }) {
     ...(f.from !== M.auditFrom || f.to !== M.auditTo
       ? [{ k: 'date', text: `Open date: ${f.from ? fmtDate(f.from) : '…'} - ${f.to ? fmtDate(f.to) : '…'}`, clear: { from: M.auditFrom, to: M.auditTo } }]
       : []),
-    ...(f.checks.length ? [{ k: 'checks', text: `Pengecekan: ${f.checks.join(', ')}`, clear: { checks: [] } }] : []),
     ...(f.mismatchOnly ? [{ k: 'mm', text: 'Mismatch only', clear: { mismatchOnly: false } }] : []),
     ...(f.search.trim() ? [{ k: 'search', text: `Search: "${f.search.trim()}"`, clear: { search: '' } }] : []),
     ...(f.branchLimit ? [{ k: 'bl', text: `Branch limit: ${f.branchLimit}`, clear: { branchLimit: '' } }] : []),
     ...(f.salesLimit ? [{ k: 'sl', text: `Sales limit: ${f.salesLimit}`, clear: { salesLimit: '' } }] : []),
   ];
+  const chips = chipsOf(f);
 
   const exportExcel = () => {
+    const genChips = chipsOf({ ...gen.f, search: f.search });
     const columns = [
       { header: 'No', width: 6 }, { header: 'Region', width: 22 }, { header: 'City', width: 12 },
       { header: 'Branch_Code', width: 11 }, { header: 'Branch_Name', width: 16 }, { header: 'Sales RCS', width: 18 },
@@ -226,7 +203,7 @@ export function SampleTab({ region, setRegion, regions }) {
       { header: 'Product_Description', width: 30 }, { header: 'Facility_Purpose', width: 26 }, { header: 'Referal', width: 26 },
       { header: 'Kolektibilitas', width: 9 }, { header: 'Status Akun', width: 14 }, { header: 'Days_Past_Due', width: 9 },
       { header: 'Plafond (IDR)', width: 16, type: 'number' }, { header: 'Outstanding (IDR)', width: 16, type: 'number' },
-      { header: 'Open_Date', width: 12, type: 'date' }, { header: type.detailLabel, width: 34 },
+      { header: 'Open_Date', width: 12, type: 'date' }, { header: gType.detailLabel, width: 34 },
       { header: 'Status Pengecekan', width: 16, type: 'input', list: CHECK_STATUS },
       { header: 'Validation (OK / Not OK)', width: 14, type: 'input', list: ['OK', 'Not OK'] },
       { header: 'Auditor note', width: 32, type: 'input' },
@@ -234,13 +211,14 @@ export function SampleTab({ region, setRegion, regions }) {
     const data = rows.map((a, i) => [
       i + 1, a.region, a.city, a.branchCode, a.branch, a.sales, a.account, a.cif, a.name, a.product, a.purpose,
       a.referal, a.kol, a.status, a.dpd, Math.round(a.plafondJt * 1e6), Math.round(a.osJt * 1e6), a.openDate,
-      DETAIL[typeId](a), statusOf(a), '', '',
+      DETAIL[gen.typeId](a), '', '', '',
     ]);
     const info = [
-      ['Sample', type.label],
-      ['Scope', `${scope} • ${M.period}`],
-      ['Filters', chips.length ? chips.map((c) => c.text).join(' | ') : 'None (default open date = audit period)'],
-      ['Sample rule', `${type.rule} (rule chosen for the prototype, to be confirmed)`],
+      ['Sample', gType.label],
+      ['Scope', `${gScope} • ${M.period}`],
+      ['Filters', genChips.length ? genChips.map((c) => c.text).join(' | ') : 'None (default open date = audit period)'],
+      ['Generated', gen.at.toLocaleString('en-GB')],
+      ['Sample rule', `${gType.rule} (rule chosen for the prototype, to be confirmed)`],
       ['Priority when a limit is applied', 'Highest Kol, then largest outstanding (mismatch product vs purpose is not in the source)'],
       ['Accounts', `${rows.length} (${uniq(rows.map((a) => a.branch)).length} branches)`],
       ['Source', `${M.source}; Region and City from ${M.mapping} (not in the dataset, assumption to confirm)`],
@@ -248,7 +226,7 @@ export function SampleTab({ region, setRegion, regions }) {
       ['Important', 'DUMMY DATA for the dashboard mock-up. All records are synthetic.'],
     ];
     const day = new Date().toISOString().slice(0, 10);
-    downloadXlsx(`${type.label} - ${scope} - ${day}.xlsx`, [
+    downloadXlsx(`${gType.label} - ${gScope} - ${day}.xlsx`, [
       { name: 'Sample', columns, rows: data },
       { name: 'Read_Me', columns: [{ header: '', width: 30, type: 'bold' }, { header: '', width: 100, type: 'wrap' }], rows: info, table: false },
     ]);
@@ -307,7 +285,6 @@ export function SampleTab({ region, setRegion, regions }) {
                 <input aria-label="Open Date to" type="date" value={f.to} min={f.from || undefined} onChange={(e) => set({ to: e.target.value })} />
               </div>
             </div>
-            <MultiSelect id="sf-check" label="Status Pengecekan" options={CHECK_STATUS} value={f.checks} onChange={(v) => set({ checks: v })} />
             <div className="sf-field">
               <span className="sf-label">Mismatch</span>
               <label className={'sf-toggle' + (MISMATCH ? '' : ' is-disabled')} title={MISMATCH ? '' : 'Not in data: the source has no product vs purpose mismatch flag'}>
@@ -348,8 +325,22 @@ export function SampleTab({ region, setRegion, regions }) {
             ))}
           </div>
         )}
+
+        <div className="sf-generate">
+          <button type="button" className="rmer-download-btn" onClick={generate}>
+            {gen ? 'Generate Ulang Sample' : 'Generate Sample'}
+          </button>
+          <span className={stale ? 'sf-stale' : ''}>
+            {!gen
+              ? 'Pilih filter, lalu klik Generate Sample untuk menampilkan tabel sampel.'
+              : stale
+                ? 'Filter berubah sejak sample terakhir. Klik Generate Ulang Sample untuk memperbarui tabel.'
+                : `Sample digenerate ${gen.at.toLocaleString('en-GB')}`}
+          </span>
+        </div>
       </div>
 
+      {gen && (<>
       {/* 2. Summary cards */}
       <div className="sc-cards">
         <div className="sc-card">
@@ -375,12 +366,6 @@ export function SampleTab({ region, setRegion, regions }) {
             <em>No mismatch flag in the source</em>
           </div>
         )}
-        <div className="sc-card">
-          <span className="sc-label">Progres pengecekan</span>
-          <b>{done}/{sample.length} <small>selesai</small></b>
-          <span className="sc-track"><span style={{ width: `${progress}%` }} /></span>
-          <em>{progress}%{findings ? ` • ${findings} ada temuan` : ''}</em>
-        </div>
       </div>
 
       {/* 3. Account list */}
@@ -405,14 +390,11 @@ export function SampleTab({ region, setRegion, regions }) {
               <th>Kol</th>
               <th>Outstanding</th>
               <th>Open Date</th>
-              <th className="left">{type.detailLabel}</th>
-              <th className="left">Status Pengecekan</th>
+              <th className="left">{gType.detailLabel}</th>
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, SHOW_MAX).map((a, i) => {
-              const st = statusOf(a);
-              return (
+            {rows.slice(0, SHOW_MAX).map((a, i) => (
                 <tr key={a.account}>
                   <td className="smp-no">{i + 1}</td>
                   <td className="left"><span className="sl-name">{a.branch}</span><span className="smp-acc">{a.sales}</span></td>
@@ -421,30 +403,25 @@ export function SampleTab({ region, setRegion, regions }) {
                   <td className={a.kol >= 3 ? 'sl-kol-bad' : ''}>{a.kol}</td>
                   <td>{rpJt(a.osJt)}</td>
                   <td>{fmtDate(a.openDate)}</td>
-                  <td className="left sl-detail">{DETAIL[typeId](a)}</td>
-                  <td className="left">
-                    <select className={`sl-check sl-check-${CHECK_STATUS.indexOf(st)}`} value={st} onChange={(e) => setCheck(a.account, e.target.value)} aria-label={`Status pengecekan ${a.account}`}>
-                      {CHECK_STATUS.map((s) => <option key={s}>{s}</option>)}
-                    </select>
-                  </td>
+                  <td className="left sl-detail">{DETAIL[gen.typeId](a)}</td>
                 </tr>
-              );
-            })}
+            ))}
             {!rows.length && (
               <tr>
-                <td colSpan={9} className="smp-empty">
-                  {inArea.length ? 'Tidak ada akun yang cocok dengan filter. Coba hapus beberapa filter atau klik Reset Filter.' : `No accounts for ${scope} in ${M.source}.`}
+                <td colSpan={8} className="smp-empty">
+                  {sample.length || q ? 'Tidak ada akun yang cocok dengan filter. Ubah filter lalu klik Generate Ulang Sample.' : `No accounts for ${gScope} with these filters in ${M.source}.`}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+      </>)}
 
       <p className="rmer-foot">
         {type.description} Source: {M.source} (dummy data; later SQL). Region and City: {M.mapping} (not in the dataset,
-        assumption to confirm). Status Pengecekan is kept in this browser only in the prototype; the Excel download carries it,
-        plus Validation and Auditor note columns.
+        assumption to confirm). The table appears after Generate Sample and keeps the filters of that click; the Excel download
+        records them and the generate time, plus blank Status Pengecekan, Validation and Auditor note columns for the auditor.
       </p>
     </section>
   );

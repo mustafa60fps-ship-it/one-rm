@@ -5,8 +5,9 @@ import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import kprData from './kprData';
 import { ONERM } from './rmRegionData';
-import { ER_BRANCHES, ER_LIST, ER_POTENTIAL } from './rmErData';
+import { ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_SOURCE } from './rmErData';
 import { rp, pct, num } from './auditComponents';
+import { summaryFigures, rp as rpJt } from './rmSummary';
 
 const KOL_COLORS = ['#8cbf6b', '#e9b949', '#e58e3a', '#d4642f', '#a8322a'];
 const MAX_ROWS = 6;
@@ -28,7 +29,7 @@ export function ExportButton({ onClick }) {
 
 /* ---------- Preview overlay + print ---------- */
 
-function BulletinPreview({ fileName, onClose, children, method }) {
+function BulletinPreview({ fileName, onClose, children, method, flow }) {
   // Esc closes the preview; while open, the page title becomes the suggested PDF file name.
   useEffect(() => {
     const oldTitle = document.title;
@@ -51,7 +52,7 @@ function BulletinPreview({ fileName, onClose, children, method }) {
         <button className="primary-btn bulletin-print" onClick={() => window.print()}>Print / Save as PDF</button>
         <button className="link-btn" onClick={onClose}>Close</button>
       </div>
-      <div className="bulletin-sheet">{children}</div>
+      <div className={'bulletin-sheet' + (flow ? ' bulletin-sheet-flow' : '')}>{children}</div>
       {method && <div className="bulletin-sheet">{method}</div>}
     </div>,
     document.body,
@@ -153,9 +154,9 @@ function MiniBars({ items, format }) {
   );
 }
 
-function Table({ columns, rows, highlight }) {
+function Table({ columns, rows, highlight, className = '' }) {
   return (
-    <table className="bl-table">
+    <table className={`bl-table ${className}`}>
       <thead>
         <tr>{columns.map((c, i) => <th key={i} className={c.align === 'left' ? 'left' : ''}>{c.label}</th>)}</tr>
       </thead>
@@ -452,7 +453,7 @@ function rmMethod(scope) {
       },
     ],
     notes: [
-      'Red marker on a finding: potential issues above 0, or a gap in the data that needs action.',
+      'Key findings are fixed sentences filled with the Summary tab figures. Red marker: NPL, Kol 2, flagged accounts, ERs without result or unverified ERs above 0.',
       'Money: Rp B = billion, Rp T = trillion (1 T = 1,000 B), rounded.',
       'DUMMY DATA: the source file is a prototype dataset. In the secure system the same script reads the SQL tables.',
     ],
@@ -461,6 +462,18 @@ function rmMethod(scope) {
 }
 
 /* ================= One RM Analytics bulletin ================= */
+
+// Key findings: fixed sentences, only the {figures} change (filled from summaryFigures, as on the Summary tab).
+// alert: the condition in RmBulletin that puts a red marker on the finding.
+export const RM_FINDINGS = [
+  { text: '{accounts} active accounts in {branches} branches, with {outstanding} outstanding and {plafond} plafond.' },
+  { alert: 'npl', text: 'NPL ratio is {nplRatio} of outstanding: {nplOutstanding} in {nplAccounts} accounts (Kol 3-5).' },
+  { alert: 'kol2', text: '{kol2Accounts} accounts with {kol2Outstanding} outstanding are in Kol 2 (special mention).' },
+  { text: '{booked} accounts were booked in the audit period, with {bookedPlafond} plafond.' },
+  { alert: 'flagged', text: '{flagged} accounts are flagged by at least one ER, with {erHits} ER hits in total.' },
+  { alert: 'noResult', text: '{ersWithPotential} of {ers} ERs have potential issues; {noResult} ERs have no result in the source.' },
+  { alert: 'unverified', text: '{verified} of {ersWithPotential} ERs with potential issues are verified, with {actual} actual issues entered.' },
+];
 
 export function RmBulletin({ area, onClose }) {
   const wholeBank = area === 'All areas';
@@ -477,19 +490,22 @@ export function RmBulletin({ area, onClose }) {
   const sel = wholeBank ? total : regions.find((r) => r.name === area);
   const branches = wholeBank ? Object.values(ER_BRANCHES).flat() : ER_BRANCHES[area] || [];
   const erRows = ER_LIST.map((e) => ({ ...e, name: e.id, count: erScopeCount(e, branches) }));
-  const noResult = ER_LIST.filter((e) => e.status !== 'result').map((e) => e.id);
-  const largest = [...regions].sort((x, y) => y.outstandingB - x.outstandingB)[0];
-  const share = total.outstandingB ? (sel.outstandingB / total.outstandingB) * 100 : 0;
-
-  const findings = [
-    wholeBank
-      ? { text: `${num(total.accounts)} active accounts in ${num(total.branches)} branches, ${rpB(total.outstandingB)} outstanding. Largest region: ${largest.name} with ${pct((largest.outstandingB / total.outstandingB) * 100, 0)} of outstanding.` }
-      : { text: `${area}: ${num(sel.accounts)} active accounts in ${num(sel.branches)} branches, ${rpB(sel.outstandingB)} outstanding (${pct(share, 0)} of all areas).` },
-    { alert: sel.issues > 0, text: `Potential issues: ${num(sel.issues)} accounts flagged by the ${ONERM.erWithResults.length} ERs that have results in the source.` },
-    { alert: noResult.length > 0, text: `No result in the source for ${noResult.join(', ')} (result column missing or empty), so these ERs cannot be assessed yet.` },
-    { alert: true, text: `Region and city are not columns in the source; they come from ${ONERM.mapping} (assumption to confirm).` },
-    { alert: true, text: 'Opportunity figures (qualified, high-priority, contacted, conversion, funnel) are not in the source and are not shown.' },
-  ];
+  // Figures for the key findings, as on the Summary tab (numbers only: they fill the RM_FINDINGS placeholders)
+  const s = summaryFigures(area);
+  const fig = {
+    accounts: num(sel.accounts), branches: num(sel.branches), outstanding: rpB(sel.outstandingB), plafond: rpB(sel.plafondB),
+    nplRatio: s.os ? pct((s.nplOs / s.os) * 100, 1) : '0.0%', nplOutstanding: rpJt(s.nplOs), nplAccounts: num(s.npl.length),
+    kol2Accounts: num(s.kol2.length), kol2Outstanding: rpJt(s.kol2Os),
+    booked: num(s.booked.length), bookedPlafond: rpJt(s.bookedPlafond),
+    flagged: num(s.flagged.length), erHits: num(s.hits),
+    ers: num(s.ers.length), ersWithPotential: num(s.withPotential.length), noResult: num(s.noResult.length),
+    verified: num(s.verified), actual: num(s.confirmed),
+  };
+  const alertWhen = {
+    npl: s.npl.length > 0, kol2: s.kol2.length > 0, flagged: s.flagged.length > 0,
+    noResult: s.noResult.length > 0, unverified: s.verified < s.withPotential.length,
+  };
+  const findings = RM_FINDINGS.map((f) => ({ alert: Boolean(alertWhen[f.alert]), text: f.text.replace(/\{(\w+)\}/g, (_, k) => fig[k]) }));
 
   return (
     <BulletinPreview fileName={`One RM Analytics bulletin - ${scope} - ${ONERM.systemDate}`} onClose={onClose} method={<MethodPage {...rmMethod(scope)} />}>
@@ -505,7 +521,7 @@ export function RmBulletin({ area, onClose }) {
       />
 
       <div className="bl-grid">
-        <Block title="Key findings" sub="Calculated from the source; gaps in the data are listed too">
+        <Block title="Key findings" sub="Fixed sentences; only the figures change. Figures as on the Summary tab">
           <Findings items={findings} />
         </Block>
         <Block title="ER results in the source" sub="Potential issues in this scope, per ER">
@@ -542,6 +558,63 @@ export function RmBulletin({ area, onClose }) {
       </Block>
 
       <Footer lines={[`Source: ${ONERM.source} + ${ONERM.mapping}`, 'Summary figures only, no customer-level information']} />
+    </BulletinPreview>
+  );
+}
+
+/* ---------- One RM Analytics Testing: PDF export of every flagged account ---------- */
+
+// summary: the ER tab's card flow (Total ER › No Potential / Potential › Actual Issue, Verification progress), as on screen
+// rows: the ER breakdown table as on screen [{ id, description, potential (null = no result), actual, entered, status }]
+// flagged: one row per account per ER that flags it, in the area / branch shown on screen
+//   [{ erId, erDesc, region, branch, account, customer, product, kol, osJt, openDate }]
+export function ErReport({ summary, rows, flagged, scope, product, period, onClose }) {
+  const title = 'ER Testing Report';
+  const numbered = (list, key) => list.map((r, i) => ({ ...r, name: key(r), n: i + 1 }));
+  const accounts = new Set(flagged.map((f) => f.account)).size;
+  const multiRegion = new Set(flagged.map((f) => f.region)).size > 1; // region under the branch only when it varies
+  return (
+    <BulletinPreview fileName={`${title} - ${product} - ${scope} - ${today()}`} onClose={onClose} flow>
+      <Masthead title={title} scope={`One RM Analytics Testing • ${product} • ${scope}`} position={period} />
+      <Kpis items={summary.map((k) => ({ ...k, note: k.note || '' }))} />
+      <Block title="ER breakdown" sub="Potential Issue from the source; Actual Issue and Status entered by the auditor">
+        <Table
+          rows={numbered(rows, (r) => r.id)}
+          columns={[
+            { key: 'n', label: 'No' },
+            { key: 'id', label: 'ER', align: 'left' },
+            { key: 'description', label: 'ER Description', align: 'left' },
+            { key: 'potential', label: 'Potential Issue', format: (x) => (x == null ? 'No result' : num(x)), flag: (x) => (x == null ? 'warn' : x > 0 ? 'bad' : null) },
+            { key: 'actual', label: 'Actual Issue', format: (x, r) => (r.entered ? num(x) : 'Not entered') },
+            { key: 'status', label: 'Status', align: 'left' },
+          ]}
+        />
+      </Block>
+      <Block
+        title={`Flagged accounts (${num(flagged.length)} items, ${num(accounts)} accounts)`}
+        sub="Every account with a potential issue; an account flagged by several ERs appears once per ER. Outstanding in Rp Jt."
+      >
+        {flagged.length ? (
+          <Table
+            className="bl-table-dense"
+            rows={numbered(flagged, (f) => `${f.erId}|${f.account}`)}
+            columns={[
+              { key: 'n', label: 'No' },
+              { key: 'erDesc', label: 'ER flagged on', align: 'left', format: (x, r) => <><b>{r.erId}</b> {x}</> },
+              { key: 'branch', label: multiRegion ? 'Branch / Region' : 'Branch', align: 'left', format: (x, r) => (multiRegion ? <>{x}<span className="bl-rule">{r.region}</span></> : x) },
+              { key: 'account', label: 'Account No', align: 'left' },
+              { key: 'customer', label: 'Customer', align: 'left' },
+              { key: 'product', label: 'Product', align: 'left' },
+              { key: 'kol', label: 'Kol', flag: (x) => (x >= 3 ? 'bad' : null) },
+              { key: 'osJt', label: 'Outstanding', format: (x) => num(Math.round(x)) },
+              { key: 'openDate', label: 'Open date' },
+            ]}
+          />
+        ) : <p>No account has a potential issue in this scope.</p>}
+      </Block>
+      <p className="bl-flow-foot">
+        Source: {ER_SOURCE.source} (dummy data) • Actual Issue and Status entered in this browser • Region grouping: {ER_SOURCE.mapping} (assumption)
+      </p>
     </BulletinPreview>
   );
 }

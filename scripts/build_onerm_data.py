@@ -1,7 +1,7 @@
 """
 One RM Analytics: builds EVERY number the One RM pages show, from one dataset only.
 
-  Source data   : data/OneRMAnalyticsDummy3.xlsx (sheet "Data"; ER rules from its "Alert Rules" sheet).
+  Source data   : data/OneRMAnalyticsDummy7.xlsx (sheet "Data"; ER rules from its "Alert Rules" sheet).
                   Another file can be given:  py scripts/build_onerm_data.py "data/Other file.xlsx"
   Reference     : data/OneRM_Branch_Region_Mapping.xlsx: City and Region per branch. The dataset has no City or
                   Region column, so this table is the ONLY thing added on top of it (see its Read_Me sheet).
@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src'
 ER_DIR = ROOT / 'public' / 'er-sheets'
 MAPPING_FILE = ROOT / 'data' / 'OneRM_Branch_Region_Mapping.xlsx'
-SOURCE_FILE = ROOT / 'data' / 'OneRMAnalyticsDummy3.xlsx'   # the main One RM source (replaces OneRMAnalyticsDummy2.xlsx)
+SOURCE_FILE = ROOT / 'data' / 'OneRMAnalyticsDummy7.xlsx'   # the main One RM source
 
 # ---------- data source: 'excel' or 'database', set in scripts/db_settings.py ----------
 import db_settings  # noqa: E402
@@ -48,10 +48,10 @@ import db_settings  # noqa: E402
 # Columns the One RM pages read from the dataset
 ONERM_COLUMNS = [
     'Account_No', 'Customer_CIF', 'Customer_Name', 'Branch_Code', 'Branch_Name', 'Sales RCS', 'Parking Branch RCS',
-    'Referal', 'Developer/Property Agent Name', 'Developer Category', 'Product_Description', 'Facility_Purpose',
+    'Referal', 'Developer Name', 'Property Agent Name', 'Developer Category', 'Product_Description', 'Facility Purpose',
     'Kolektibilitas', 'Days_Past_Due', 'Original_Balance_Equivalent_IDR', 'Balance_Equivalent_IDR', 'Open_Date',
     'Status', 'System_Date', 'Primary_Secondary', 'Property Type', 'LTV', 'CBP Flag', 'NPL FLAG',
-    'Interest Rate', 'Sales Branch RCS', 'Updated DPD',
+    'Interest Rate', 'Sales Branch RCS', 'Updated DPD', 'Branch Type',
     # ER result columns
     'Pricing Analytics', 'Product vs Collateral Matrix', 'Minimum Booking Age', 'Takeover Below 100 Mio',
     'Land > 8 Tahun', 'NPWP Used for > 1 CIF', 'Age at Maturity', 'PENDING_DOCUMENT',
@@ -222,6 +222,11 @@ def prepare(df, mp):
     missing = [c for c in ONERM_COLUMNS if c not in df.columns]
     if missing:
         raise SystemExit(f'Missing columns: {missing}')
+    # Dummy7 split the combined column; a row has a developer or an agent, never both (Developer Category says which)
+    df['Developer/Property Agent Name'] = df['Developer Name'].fillna(df['Property Agent Name'])
+    df['Facility_Purpose'] = df['Facility Purpose']
+    # Dummy7 has its own City / Region; the dashboard keeps the mapping file's 6 regions, so drop these before the merge
+    df = df.drop(columns=[c for c in ('City', 'Region') if c in df.columns])
     df['Branch_Code'] = df['Branch_Code'].astype(str).str.strip().str.zfill(5)
     mp['Branch_Code'] = mp['Branch_Code'].astype(str).str.strip().str.zfill(5)
     for c in ['Open_Date', 'System_Date']:
@@ -429,13 +434,18 @@ def write_er_js(df, ers, meta, p):
     (SRC / 'rmErData.js').write_text(js, encoding='utf-8')
 
 
-def sample_payload(df, meta):
+def sample_payload(df, meta, ers):
     """Account rows for the Sample and Auditee Profile tabs (rmSampleData.js / API /api/onerm/accounts)."""
     pools = sample_pools(df)
     df = df.copy()
     df['_mask'] = 0
     for bit, t in enumerate(SAMPLE_TYPES):
         df.loc[pools[t['id']], '_mask'] |= 1 << bit
+    # ER flags per account: bit i = ers[i] (same order as ER_LIST) is a potential issue for this account
+    df['_ers'] = 0
+    for bit, e in enumerate(ers):
+        if e['flag'] is not None:
+            df.loc[e['flag'][df.index], '_ers'] |= 1 << bit
 
     def lookup(series):
         values = sorted(series.dropna().astype(str).unique())
@@ -452,7 +462,7 @@ def sample_payload(df, meta):
                      ('purpose', 'Facility_Purpose'), ('parking', 'Parking Branch RCS'),
                      ('developer', 'Developer/Property Agent Name'), ('devCategory', 'Developer Category'), ('referal', 'Referal'),
                      ('primSec', 'Primary_Secondary'), ('propType', 'Property Type'),
-                     ('salesBranch', 'Sales Branch RCS'), ('dpdBucket', 'Updated DPD')]:
+                     ('salesBranch', 'Sales Branch RCS'), ('dpdBucket', 'Updated DPD'), ('branchType', 'Branch Type')]:
         lists[key], ix[key] = lookup(df[col])
 
     def pos(key, v):
@@ -461,7 +471,9 @@ def sample_payload(df, meta):
     fields = ['account', 'cif', 'name', 'branch', 'sales', 'product', 'purpose', 'kol', 'status', 'osJt', 'plafondJt',
               'openDate', 'dpd', 'parking', 'developer', 'devCategory', 'referal', 'samples',
               # Auditee Profile tab
-              'cbp', 'npl', 'primSec', 'propType', 'ltv', 'rate', 'salesBranch', 'dpdBucket']
+              'cbp', 'npl', 'primSec', 'propType', 'ltv', 'rate', 'salesBranch', 'dpdBucket', 'branchType',
+              # ER Testing exports
+              'ers']
     rows = []
     for _, r in df.sort_values('Account_No').iterrows():
         rows.append([
@@ -476,7 +488,8 @@ def sample_payload(df, meta):
             int(r['NPL FLAG']), pos('primSec', r['Primary_Secondary']), pos('propType', r['Property Type']),
             round(float(r['LTV']), 4) if pd.notna(r['LTV']) else None,
             round(float(r['Interest Rate']), 2) if pd.notna(r['Interest Rate']) else None,
-            pos('salesBranch', r['Sales Branch RCS']), pos('dpdBucket', r['Updated DPD']),
+            pos('salesBranch', r['Sales Branch RCS']), pos('dpdBucket', r['Updated DPD']), pos('branchType', r['Branch Type']),
+            int(r['_ers']),
         ])
     meta_js = {
         'source': meta['file'], 'mapping': meta['mapping'], 'period': ER_AUDIT_PERIOD,
@@ -507,7 +520,7 @@ def build_payloads(source=None, path=None):
     df, mp, meta = load_source(source, path)
     df = prepare(df, mp)
     ers = er_results(df, meta['alertRules'])
-    sample, pools = sample_payload(df, meta)
+    sample, pools = sample_payload(df, meta, ers)
     return {'df': df, 'ers': ers, 'meta': meta, 'pools': pools,
             'regions': region_payload(df, ers, meta), 'er': er_payload(df, ers, meta), 'accounts': sample}
 
