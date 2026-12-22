@@ -193,8 +193,7 @@ export function ErBreakdown({ region }) {
     const branchSum = !singleBranch && t.checked > 0 ? t : null;
     // what this view counts as entered: its own entry, otherwise the branch entries added up
     const actual = entry ? entry.value : branchSum ? t.actual : 0;
-    const done = Boolean(entry) || Boolean(branchSum && t.pending === 0);
-    return { er, ...t, entry, branchSum, actual, done };
+    return { er, ...t, entry, branchSum, actual };
   });
   const withPotential = rows.filter((r) => r.potential > 0);
   const noPotential = rows.filter((r) => r.potential === 0);
@@ -203,9 +202,6 @@ export function ErBreakdown({ region }) {
   const anyEntered = rows.some((r) => r.entry || r.branchSum);
   const flaggedItems = rows.reduce((s, r) => s + (r.potential || 0), 0);
   const actualItems = rows.reduce((s, r) => s + r.actual, 0);
-  const checks = withPotential.length;
-  const checksDone = withPotential.filter((r) => r.done).length;
-  const progress = checks ? Math.round((checksDone / checks) * 100) : null; // null: nothing to verify
 
   const scopeLabel = wholeBank ? 'All regions' : singleBranch ? branch : `${region}, all branches`;
 
@@ -308,14 +304,6 @@ export function ErBreakdown({ region }) {
           <span>Actual Issue</span>
           <em>{anyEntered ? `${actualItems} items confirmed` : 'Not verified yet'}</em>
         </div>
-        <div className="rmer-progress">
-          <span className="rmer-progress-label">Verification progress</span>
-          <span className="rmer-progress-value">{progress == null ? '–' : `${progress}%`}</span>
-          <span className="rmer-progress-track"><span style={{ width: `${progress || 0}%` }} /></span>
-          <span className="rmer-progress-note">
-            {progress == null ? 'Nothing to verify: no potential issues in the source' : `${checksDone} of ${checks} ERs with potential issues verified`}
-          </span>
-        </div>
       </div>
 
       <ol className="rmer-steps">
@@ -397,11 +385,6 @@ export function ErBreakdown({ region }) {
             { label: 'No Potential Issue', value: noPotential.length, note: noResult.length ? `${noResult.length} ER with no result in source` : '', alert: true },
             { label: 'Potential Issue', value: withPotential.length, note: `${flaggedItems} items flagged`, alert: true },
             { label: 'Actual Issue', value: anyEntered ? confirmed.length : 'xx', note: anyEntered ? `${actualItems} items confirmed` : 'Not verified yet' },
-            {
-              label: 'Verification progress',
-              value: progress == null ? '–' : `${progress}%`,
-              note: progress == null ? 'Nothing to verify: no potential issues in the source' : `${checksDone} of ${checks} ERs with potential issues verified`,
-            },
           ]}
           rows={rows.map((r) => ({
             id: r.er.id,

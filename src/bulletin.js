@@ -564,7 +564,7 @@ export function RmBulletin({ area, onClose }) {
 
 /* ---------- One RM Analytics Testing: PDF export of every flagged account ---------- */
 
-// summary: the ER tab's card flow (Total ER › No Potential / Potential › Actual Issue, Verification progress), as on screen
+// summary: the ER tab's card flow (Total ER › No Potential / Potential › Actual Issue), as on screen
 // rows: the ER breakdown table as on screen [{ id, description, potential (null = no result), actual, entered, status }]
 // flagged: one row per account per ER that flags it, in the area / branch shown on screen
 //   [{ erId, erDesc, region, branch, account, customer, product, kol, osJt, openDate }]

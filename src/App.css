@@ -669,7 +669,7 @@ body.bulletin-open { overflow: hidden; }
 .rmer-export:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
 .rmer-export:disabled { opacity: 0.5; cursor: default; }
 
-.rmer-flow { display: grid; grid-template-columns: 1fr auto 2fr auto 1fr 1.3fr; align-items: center; gap: 12px; padding: 18px 20px 6px; }
+.rmer-flow { display: grid; grid-template-columns: 1fr auto 2fr auto 1fr; align-items: center; gap: 12px; padding: 18px 20px 6px; }
 .rmer-card-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rmer-card { border: 1px solid var(--line); border-radius: 10px; padding: 12px 10px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.06); display: flex; flex-direction: column; gap: 2px; }
 .rmer-card b { font-size: 24px; line-height: 1.1; }
@@ -678,12 +678,6 @@ body.bulletin-open { overflow: hidden; }
 .rmer-card em { font-style: normal; font-size: 11px; color: var(--muted); }
 .rmer-card-actual { border-color: var(--red); }
 .rmer-chevron { font-size: 38px; line-height: 1; color: var(--red); font-weight: 700; }
-.rmer-progress { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 10px 12px; background: #faf8f6; border-radius: 10px; }
-.rmer-progress-label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
-.rmer-progress-value { font-weight: 800; font-size: 14px; }
-.rmer-progress-track { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: #ebe7e2; overflow: hidden; }
-.rmer-progress-track span { display: block; height: 100%; background: var(--green); }
-.rmer-progress-note { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
 
 .rmer-divider { display: flex; align-items: center; gap: 12px; margin: 14px 20px 0; color: var(--red); font-weight: 700; font-size: 14px; }
 .rmer-divider::before, .rmer-divider::after { content: ''; flex: 1; height: 1.5px; background: var(--ink); }
