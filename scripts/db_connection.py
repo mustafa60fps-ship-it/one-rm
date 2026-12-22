@@ -1,0 +1,70 @@
+"""
+Opens a read-only connection to SQL Server with the settings in db_settings.py (Windows login).
+Used by build_onerm_data.py, test_db_connection.py and the Django API in backend/.
+
+Needs pyodbc (included in Anaconda; check with:  python -c "import pyodbc")
+and an "ODBC Driver 17/18 for SQL Server" on the laptop (usually installed with SQL Server Management Studio).
+"""
+import re
+import warnings
+
+import pandas as pd
+
+import db_settings as S
+
+_NAME = re.compile(r'^[A-Za-z0-9_\[\]. ]+$')   # schema.view names only; no SQL in the settings
+
+
+def installed_drivers():
+    import pyodbc
+    return [d for d in pyodbc.drivers() if 'SQL Server' in d]
+
+
+def pick_driver():
+    if S.ODBC_DRIVER:
+        return S.ODBC_DRIVER
+    drivers = installed_drivers()
+    numbered = sorted((d for d in drivers if re.search(r'ODBC Driver \d+ for SQL Server', d)),
+                      key=lambda d: int(re.search(r'\d+', d).group()), reverse=True)
+    if numbered:
+        return numbered[0]
+    if drivers:
+        return drivers[0]          # the old built-in "SQL Server" driver still works for a basic connection
+    raise SystemExit('No SQL Server ODBC driver found on this laptop. Ask IT for "ODBC Driver 18 for SQL Server".')
+
+
+def check_settings():
+    todo = [k for k in ('SERVER', 'DATABASE', 'ONERM_VIEW') if '<TODO' in str(getattr(S, k))]
+    if todo:
+        raise SystemExit(f'Fill in {", ".join(todo)} in scripts/db_settings.py first.')
+    for k in ('ONERM_VIEW', 'BRANCH_MAPPING_VIEW', 'ALERT_RULES_VIEW'):
+        v = getattr(S, k)
+        if v and not _NAME.match(v):
+            raise SystemExit(f'{k} should be a view name like dbo.vw_Name, got: {v!r}')
+
+
+def connection_string():
+    driver = pick_driver()
+    parts = [f'DRIVER={{{driver}}}', f'SERVER={S.SERVER}', f'DATABASE={S.DATABASE}', 'Trusted_Connection=yes',
+             'ApplicationIntent=ReadOnly']
+    if 'ODBC Driver' in driver:   # Encrypt options exist only on the newer drivers
+        parts.append(f'Encrypt={"yes" if S.ENCRYPT else "no"}')
+        if S.TRUST_SERVER_CERTIFICATE:
+            parts.append('TrustServerCertificate=yes')
+    return ';'.join(parts) + ';'
+
+
+def connect():
+    import pyodbc
+    check_settings()
+    return pyodbc.connect(connection_string(), timeout=S.CONNECT_TIMEOUT_SECONDS, readonly=True)
+
+
+def read_view(conn, view, top=None):
+    """SELECT * from a view named in db_settings.py (the name is checked, never built from user input)."""
+    if not _NAME.match(view):
+        raise ValueError(f'Not a view name: {view!r}')
+    sql = f'SELECT {"TOP " + str(int(top)) + " " if top is not None else ""}* FROM {view}'
+    with warnings.catch_warnings():   # pandas prefers SQLAlchemy but works fine with a pyodbc connection
+        warnings.simplefilter('ignore', UserWarning)
+        return pd.read_sql(sql, conn)

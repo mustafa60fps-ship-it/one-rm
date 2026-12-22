@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'mortgage',
+    'onerm',
 ]
 
 MIDDLEWARE = [
@@ -134,3 +135,9 @@ WCL_EXCEL_PATH = _resolve_path(
     os.getenv('WCL_EXCEL_PATH', ''),
     PROJECT_ROOT / 'data' / 'Dummy_Data_Wealth_Credit_Line.xlsx',
 )
+
+# One RM Analytics (onerm app): reuses scripts/build_onerm_data.py, which reads Excel or SQL Server
+# depending on DATA_SOURCE in scripts/db_settings.py
+SCRIPTS_DIR = BASE_DIR.parent / 'scripts'
+# How long the API keeps the One RM data in memory before reading Excel / SQL Server again (seconds)
+ONERM_CACHE_SECONDS = int(os.getenv('ONERM_CACHE_SECONDS', '600'))

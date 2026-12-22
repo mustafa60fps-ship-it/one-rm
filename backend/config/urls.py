@@ -9,4 +9,5 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/health/', health_check, name='health-check'),
     path('api/v1/', include('mortgage.urls')),
+    path('api/', include('onerm.urls')),  # One RM: /api/health, /api/onerm/...
 ]
