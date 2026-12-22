@@ -42,8 +42,8 @@ frontend/src/
 │   ├── er/             CA Platform ER dashboard
 │   ├── mortgage/       KPR audit & collection, Personal Loan
 │   ├── wcl/            Wealth Credit Line
-│   ├── onerm/          One RM Analytics (Auditee Profile, ER breakdown, Sample, RM performance)
-│   └── bulletin/       bulletin PDF (Mortgage, One RM)
+│   ├── onerm/          One RM Analytics (Summary, Auditee Profile, ER breakdown, Sample, RM performance)
+│   └── bulletin/       bulletin PDF (Mortgage, One RM, laporan ER Testing)
 ├── lib/                api.ts (fetch + useApiData), format.ts, xlsxWriter.ts
 └── types/              tipe bersama (navigation.ts)
 ```

@@ -1,0 +1,35 @@
+import { expect, test } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AuditeeProfile } from './AuditeeProfile';
+import { ONERM } from './data/rmRegionData';
+
+// Expected values computed straight from data/OneRMAnalyticsDummy7.xlsx with pandas (column "Branch Type",
+// Status = 1, NPL FLAG = 1; plafond tiers = audit-period accounts grouped per CIF).
+test('Auditee Profile: Sharia vs Conventional figures and section order match the source', () => {
+  const html = renderToStaticMarkup(<AuditeeProfile region="All areas" />);
+  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  expect(text).toContain('Sharia 1.20% (Rp 72,668 Mio)');
+  expect(text).toContain('Conventional 98.80% (Rp 5,974,690 Mio)');
+  expect(text).toContain('Sharia: Plafond vs Outstanding (in Mio) 93 accounts');
+  expect(text).toContain('Conventional: Plafond vs Outstanding (in Mio) 7,751 accounts');
+  // NPL cases have their own bar chart (one bar per Branch Type), not a number in the corner of each card
+  expect(text).toContain('NPL Cases: Sharia vs Conventional Conventional 3.15% of accounts • Sharia 3.23% of accounts');
+  expect(text).toContain('Sharia: 3 NPL cases (3.23% of its 93 accounts)');
+  expect(text).toContain('Conventional: 244 NPL cases (3.15% of its 7,751 accounts)');
+  // Conventional outstanding is 4,052,444.18 in the source; the pipeline rounds each account to 0.1 Mio, so it sums to 4,052,445
+  ['72,668', '47,054', '5,974,690', '4,052,445'].forEach((v) => expect(text).toContain(v));
+
+  const order = ['Sharia vs Conventional', 'Property Breakdown', 'CIF Breakdown', 'Condition Breakdown',
+    'Sales Performance', 'Booking Trend (As of)', 'Monthly Booking Trend'].map((s) => text.indexOf(s));
+  expect(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1]))).toBe(true);
+
+  // Plafond Tier now lives in Property Breakdown (before CIF Breakdown)
+  const tiers = text.slice(text.indexOf('Plafond Tier (CIF Level)'), text.indexOf('Interest Rate Breakdown'));
+  expect(text.indexOf('Plafond Tier (CIF Level)')).toBeLessThan(order[2]);
+  expect((tiers.match(/Mio \d+|Bio \d+/g) ?? []).map((s) => +s.split(' ')[1])).toEqual([62, 215, 359, 155, 16, 3, 2, 0]);
+
+  expect(text).not.toContain('Number of Employees');
+  expect(text).not.toContain('Outstanding Tier');
+  expect((html.match(/>Branch Type</g) || []).length).toBe(7); // one Branch Type slicer per section
+  ONERM.regions.forEach((r) => expect(() => renderToStaticMarkup(<AuditeeProfile region={r.name} />)).not.toThrow());
+});

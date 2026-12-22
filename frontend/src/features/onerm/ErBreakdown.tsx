@@ -2,16 +2,15 @@
 // Potential issue = accounts whose ER result column in the One RM dataset is filled and not PASS (data/rmErData.ts,
 // built by backend/scripts/build_onerm_data.py). An ER with no result column, or an empty one, shows "No result".
 // Actual issue = entered by the auditor after checking the potential issues.
-// In this mock-up the entries are kept in this browser only (localStorage) and can be
-// exported to CSV. In production they should be saved through the API to a SQL Server
+// In this mock-up the entries are kept in this browser only (localStorage) and go into the
+// PDF reports. In production they should be saved through the API to a SQL Server
 // table, with the auditor's user ID and time of entry.
 import { useEffect, useState, type ChangeEvent } from 'react';
-import { createPortal } from 'react-dom';
 import type { ErDef } from './types';
-import { ER_AUDIT_PERIOD, ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_PRODUCTS, ER_REGIONS, ER_SOURCE } from './data/rmErData';
-
-// Excel files built by backend/scripts/build_onerm_data.py, served from frontend/public/er-sheets/
-const erFileUrl = (er: ErDef) => `${import.meta.env.BASE_URL}er-sheets/${er.file}`;
+import { ER_AUDIT_PERIOD, ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_PRODUCTS, ER_SOURCE } from './data/rmErData';
+import { ErReport } from '../bulletin/Bulletin';
+import { ACCOUNTS } from './accounts';
+import { downloadXlsx, type XlsxColumn, type XlsxSheet } from '../../lib/xlsxWriter';
 
 const STORE_KEY = 'oneRm.erActualIssues.v1';
 const ALL_BRANCHES = 'All branches';
@@ -20,11 +19,11 @@ const firstBranch = (r: string) => (ER_BRANCHES[r] ? ER_BRANCHES[r][0] : ALL_BRA
 /* ---------- saved Actual issue entries ---------- */
 
 /** key = 'branch|ER-xx', or '@Region|ER-xx' / '@All areas|ER-xx' for a whole region */
-interface ActualEntry { value: number; updated: string }
-type Actuals = Record<string, ActualEntry>;
+export interface ActualEntry { value: number; updated: string }
+export type Actuals = Record<string, ActualEntry>;
 type SetActual = (where: string, erId: string, value: number | null) => void;
 
-function loadActuals(): Actuals {
+export function loadActuals(): Actuals {
   try {
     return JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null') || {};
   } catch {
@@ -52,20 +51,43 @@ function useActuals(): [Actuals, SetActual] {
   return [actuals, setActual];
 }
 
+/* ---------- auditor's work status per ER, same keys as Actual issue ---------- */
+
+const STATUS_KEY = 'oneRm.erStatus.v1';
+const ER_STATUS = ['Not done', 'In progress', 'Done']; // index = sl-check-N colour
+type ErStatusMap = Record<string, string>;
+
+function useErStatus(): [ErStatusMap, (key: string, status: string) => void] {
+  const [map, setMap] = useState<ErStatusMap>(() => {
+    try {
+      return JSON.parse(window.localStorage.getItem(STATUS_KEY) || 'null') || {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STATUS_KEY, JSON.stringify(map));
+    } catch {
+      /* storage blocked: statuses stay until the page is closed */
+    }
+  }, [map]);
+  return [map, (key, status) => setMap((prev) => ({ ...prev, [key]: status }))];
+}
+
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const hitRate = (actual: number, potential: number | null) => (potential ? `${Math.round((actual / potential) * 100)}%` : '–');
 
 /* ---------- totals for a set of branches ---------- */
 
 // For one ER across the given branches: potential sum, actual sum, and how many
 // branch checks are still pending (potential > 0 but no Actual issue entered).
-interface ErTotals {
+export interface ErTotals {
   potential: number | null; actual: number; toCheck: number; checked: number; checkedPotential: number; pending: number;
   noResult?: boolean;
 }
 
-function erTotals(er: ErDef, branches: string[], actuals: Actuals): ErTotals {
+export function erTotals(er: ErDef, branches: string[], actuals: Actuals): ErTotals {
   // The source has no result for this ER: nothing to count or check
   if (er.status !== 'result') {
     return { potential: null, actual: 0, toCheck: 0, checked: 0, checkedPotential: 0, pending: 0, noResult: true };
@@ -89,46 +111,6 @@ function erTotals(er: ErDef, branches: string[], actuals: Actuals): ErTotals {
     }
   });
   return { potential, actual, toCheck, checked, checkedPotential, pending: toCheck - checked };
-}
-
-/* ---------- CSV export of entered Actual issues ---------- */
-
-function exportCsv(actuals: Actuals) {
-  const branchRegion = Object.fromEntries(Object.entries(ER_BRANCHES).flatMap(([r, bs]) => bs.map((b) => [b, r])));
-  const erById = Object.fromEntries(ER_LIST.map((e) => [e.id, e]));
-  const esc = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = [['Region', 'Branch', 'Product', 'ER', 'ER Description', 'Potential Issue', 'Actual Issue', 'Last updated'].map(esc).join(',')];
-  Object.entries(actuals)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .forEach(([key, entry]) => {
-      const [where, erId] = key.split('|');
-      const er = erById[erId];
-      if (!er) return;
-      let regionName;
-      let branchName;
-      let scopeBranches;
-      if (where.startsWith('@')) {
-        regionName = where.slice(1);
-        branchName = '(all branches)';
-        scopeBranches = regionName === 'All areas' ? Object.values(ER_BRANCHES).flat() : ER_BRANCHES[regionName] || [];
-      } else {
-        if (!ER_POTENTIAL[where]) return;
-        regionName = branchRegion[where];
-        branchName = where;
-        scopeBranches = [where];
-      }
-      const pot = erTotals(er, scopeBranches, {}).potential;
-      lines.push([regionName, branchName, er.product, er.id, er.description, pot == null ? 'No result' : pot, entry.value, new Date(entry.updated).toLocaleString('en-GB')].map(esc).join(','));
-    });
-  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `OneRM_ER_Actual_Issue_${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
 
 /* ---------- one ER row ---------- */
@@ -186,107 +168,6 @@ function ActualCell({ scopeKey, er, potential, entry, setActual, branchSum }: {
   );
 }
 
-/* ---------- ER sheet: one ER across the branches (or regions) in scope ---------- */
-
-function ErSheet({ er, region, actuals, onClose }: { er: ErDef; region: string; actuals: Actuals; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  const wholeBank = region === 'All areas';
-  const rows: (ErTotals & { name: string; entry?: ActualEntry })[] = wholeBank
-    ? ER_REGIONS.map((r) => ({ name: r, ...erTotals(er, ER_BRANCHES[r], actuals) }))
-    : ER_BRANCHES[region].map((b) => ({ name: b, ...erTotals(er, [b], actuals), entry: actuals[`${b}|${er.id}`] }));
-  const total = erTotals(er, wholeBank ? Object.values(ER_BRANCHES).flat() : ER_BRANCHES[region], actuals);
-
-  const status = (r: ErTotals) => {
-    if (r.noResult) return <span className="rmer-status is-pending">No result in source</span>;
-    if (r.toCheck === 0) return <span className="rmer-status is-na">No potential issue</span>;
-    if (r.pending === 0) return <span className="rmer-status is-done">Verified</span>;
-    if (r.checked > 0) return <span className="rmer-status is-part">{r.checked} of {r.toCheck} checked</span>;
-    return <span className="rmer-status is-pending">Pending</span>;
-  };
-
-  return createPortal(
-    <div className="rmer-modal-backdrop" onClick={onClose}>
-      <div className="rmer-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`ER sheet ${er.id}`}>
-        <div className="rmer-modal-head">
-          <div>
-            <span className="rmer-modal-id">{er.id} • {er.product} • {wholeBank ? 'All regions' : region}</span>
-            <h3>{er.description}</h3>
-          </div>
-          <button className="link-btn" onClick={onClose}>Close</button>
-        </div>
-        <div className={'rmer-basis' + (er.status === 'result' ? ' is-rule' : '')}>
-          {er.status === 'result' && (
-            <>
-              Read from column <b>{er.column}</b> in {ER_SOURCE.source}. Values found:{' '}
-              {Object.entries(er.values).map(([k, n]) => `${k} ${n.toLocaleString('en-US')}`).join(', ')}.
-              A potential issue is a filled value other than PASS.
-              {er.rule && <span className="rmer-rule">Rule (from the file's Alert Rules sheet): {er.rule}{er.rowsTested ? ` Rows tested: ${er.rowsTested}.` : ''}</span>}
-            </>
-          )}
-          {er.status === 'empty' && (
-            <>Column <b>{er.column}</b> exists in {ER_SOURCE.source} but is empty in every row, so this ER has no result yet.</>
-          )}
-          {er.status === 'missing' && (
-            <>{ER_SOURCE.source} has no result column for this ER, so it has no result yet. The dataset needs a column for it.</>
-          )}
-        </div>
-        <div className="rmer-modal-kpis">
-          <div><b>{total.potential == null ? 'No result' : total.potential}</b><span>Potential Issue</span></div>
-          <div><b>{total.checked ? total.actual : 'xx'}</b><span>Actual Issue</span></div>
-          <div><b>{total.checked ? hitRate(total.actual, total.checkedPotential) : '–'}</b><span>Hit rate</span></div>
-          <div><b>{total.checked}/{total.toCheck}</b><span>{wholeBank ? 'Branch checks done' : 'Branches checked'}</span></div>
-        </div>
-        <table className="rmer-sheet-table">
-          <thead>
-            <tr>
-              <th className="left">{wholeBank ? 'Region' : 'Branch'}</th>
-              <th>Potential Issue</th>
-              <th>Actual Issue</th>
-              <th>Hit rate</th>
-              <th className="left">Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.name}>
-                <td className="left">{r.name}</td>
-                <td>{r.potential == null ? '–' : r.potential}</td>
-                <td>{r.checked ? r.actual : r.toCheck ? 'xx' : '–'}</td>
-                <td>{r.checked ? hitRate(r.actual, r.checkedPotential) : '–'}</td>
-                <td className="left">{status(r)}{r.entry && <span className="rmer-actual-note"> • {fmtTime(r.entry.updated)}</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="rmer-download">
-          <div>
-            <b>Flagged accounts behind these numbers</b>
-            <span>
-              Excel with every account flagged for this ER in {ER_SOURCE.source} (all regions; filter by Region or
-              Branch_Name), plus Actual Issue (Y/N) and Auditor note columns. The Read_Me sheet says where the result
-              comes from. {er.status === 'result' ? '' : 'This ER has no result in the source, so the list is empty.'}
-            </span>
-          </div>
-          <a className="rmer-download-btn" href={erFileUrl(er)} download={`${er.id} ${er.description}.xlsx`}>
-            Download ER data (Excel)
-          </a>
-        </div>
-        <p className="rmer-modal-foot">
-          Hit rate = Actual Issue ÷ Potential Issue of the branches already checked. A low hit rate means the ER rule flags many items that turn out
-          to be fine, so the rule may need tuning. Account-level details are only in the Excel download, not on screen.
-          Source: {ER_SOURCE.source} (dummy data). Region and branch grouping from {ER_SOURCE.mapping}.
-        </p>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 /* ---------- the section ---------- */
 
 export function ErBreakdown({ region }: { region: string }) {
@@ -295,7 +176,8 @@ export function ErBreakdown({ region }: { region: string }) {
   const [branch, setBranch] = useState(firstBranch(region));
   const [product, setProduct] = useState(ER_PRODUCTS[0]);
   const [actuals, setActual] = useActuals();
-  const [sheet, setSheet] = useState<ErDef | null>(null);
+  const [statuses, setStatus] = useErStatus();
+  const [report, setReport] = useState(false); // PDF preview open
 
   // A branch from another region is not valid after the region changes.
   // Open on the first branch, where Actual Issue can be typed in.
@@ -325,8 +207,7 @@ export function ErBreakdown({ region }: { region: string }) {
     const branchSum = !singleBranch && t.checked > 0 ? t : null;
     // what this view counts as entered: its own entry, otherwise the branch entries added up
     const actual = entry ? entry.value : branchSum ? t.actual : 0;
-    const done = Boolean(entry) || Boolean(branchSum && t.pending === 0);
-    return { er, ...t, entry, branchSum, actual, done };
+    return { er, ...t, entry, branchSum, actual };
   });
   const withPotential = rows.filter((r) => (r.potential ?? 0) > 0);
   const noPotential = rows.filter((r) => r.potential === 0);
@@ -335,12 +216,66 @@ export function ErBreakdown({ region }: { region: string }) {
   const anyEntered = rows.some((r) => r.entry || r.branchSum);
   const flaggedItems = rows.reduce((s, r) => s + (r.potential || 0), 0);
   const actualItems = rows.reduce((s, r) => s + r.actual, 0);
-  const checks = withPotential.length;
-  const checksDone = withPotential.filter((r) => r.done).length;
-  const progress = checks ? Math.round((checksDone / checks) * 100) : null; // null: nothing to verify
 
   const scopeLabel = wholeBank ? 'All regions' : singleBranch ? branch : `${region}, all branches`;
-  const savedCount = Object.keys(actuals).length;
+
+  // Exports: every account in this view that an ER flags (account.ers bit i = ER_LIST[i]), grouped by ER
+  const inView = new Set(branches);
+  const flaggedByEr = () => ers
+    .map((er) => {
+      const bit = 1 << ER_LIST.indexOf(er);
+      return { er, accounts: ACCOUNTS.filter((a) => (a.ers & bit) && inView.has(a.branch)) };
+    })
+    .filter((g) => g.accounts.length);
+  const statusOf = (er: ErDef) => statuses[`${scopeKey}|${er.id}`] || ER_STATUS[0];
+
+  // Excel: one sheet per ER with its flagged accounts, after a Summary sheet
+  const exportExcel = () => {
+    const groups = flaggedByEr();
+    const columns: XlsxColumn[] = [
+      { header: 'No', width: 6 }, { header: 'Region', width: 22 }, { header: 'City', width: 13 }, { header: 'Branch_Code', width: 11 },
+      { header: 'Branch_Name', width: 24 }, { header: 'Sales RCS', width: 20 }, { header: 'Account_No', width: 18 },
+      { header: 'Customer_CIF', width: 13 }, { header: 'Customer_Name', width: 22 }, { header: 'Product_Description', width: 30 },
+      { header: 'Facility_Purpose', width: 26 }, { header: 'Kolektibilitas', width: 9 }, { header: 'Days_Past_Due', width: 9 },
+      { header: 'Plafond (IDR)', width: 16, type: 'number' }, { header: 'Outstanding (IDR)', width: 16, type: 'number' },
+      { header: 'Open_Date', width: 12, type: 'date' },
+      { header: 'Actual Issue (Y/N)', width: 12, type: 'input', list: ['Y', 'N'] }, { header: 'Auditor note', width: 32, type: 'input' },
+    ];
+    // Excel sheet names: at most 31 characters, none of : \ / ? * [ ] (and no & to keep the XML simple)
+    const sheetName = (er: ErDef) => `${er.id} ${er.description}`.replace(/[:\\/?*[\]&]/g, ' ').slice(0, 31).trim();
+    const summary: XlsxSheet = {
+      name: 'Summary',
+      columns: [
+        { header: 'ER', width: 8 }, { header: 'ER Description', width: 50 }, { header: 'Sheet', width: 34 },
+        { header: 'Flagged accounts', width: 16, type: 'number' }, { header: 'Actual Issue', width: 12 }, { header: 'Status', width: 12 },
+      ],
+      rows: rows.map((r) => {
+        const g = groups.find((x) => x.er === r.er);
+        return [r.er.id, r.er.description, g ? sheetName(r.er) : (r.potential == null ? 'No result in source' : 'No flagged accounts'),
+          g ? g.accounts.length : 0, r.entry || r.branchSum ? r.actual : '', statusOf(r.er)];
+      }),
+    };
+    const info = [
+      ['Report', 'One RM Analytics Testing: accounts with potential issues, one sheet per ER'],
+      ['Scope', `${scopeLabel} • ${product} • ${ER_AUDIT_PERIOD}`],
+      ['Potential issue', 'The ER result column in the source is filled and not PASS. An account flagged by several ERs is on each of those sheets.'],
+      ['Source', `${ER_SOURCE.source}; Region and City from ${ER_SOURCE.mapping} (assumption)`],
+      ['Downloaded', new Date().toLocaleString('en-GB')],
+      ['Important', 'DUMMY DATA for the dashboard mock-up. All records are synthetic.'],
+    ];
+    downloadXlsx(`ER Testing - ${product} - ${scopeLabel} - ${new Date().toISOString().slice(0, 10)}.xlsx`, [
+      summary,
+      ...groups.map(({ er, accounts }) => ({
+        name: sheetName(er),
+        columns,
+        rows: accounts.map((a, i) => [
+          i + 1, a.region, a.city, a.branchCode, a.branch, a.sales, a.account, a.cif, a.name, a.product, a.purpose,
+          a.kol, a.dpd, Math.round(a.plafondJt * 1e6), Math.round(a.osJt * 1e6), a.openDate, '', '',
+        ]),
+      })),
+      { name: 'Read_Me', columns: [{ header: '', width: 22, type: 'bold' }, { header: '', width: 100, type: 'wrap' }], rows: info, table: false },
+    ]);
+  };
 
   return (
     <section className="rmer-section">
@@ -368,9 +303,6 @@ export function ErBreakdown({ region }: { region: string }) {
             ? 'Type the Actual Issue after verifying the potential issues for each ER.'
             : `Type the Actual Issue for ${wholeBank ? 'all areas' : `${region} as a whole`}, or pick a branch to enter it per branch.`}
         </span>
-        <button className="rmer-export" onClick={() => exportCsv(actuals)} disabled={!savedCount} title="Download every Actual Issue entered so far">
-          Export Actual Issue (CSV){savedCount ? ` • ${savedCount}` : ''}
-        </button>
       </div>
 
       <div className="rmer-flow">
@@ -386,24 +318,20 @@ export function ErBreakdown({ region }: { region: string }) {
           <span>Actual Issue</span>
           <em>{anyEntered ? `${actualItems} items confirmed` : 'Not verified yet'}</em>
         </div>
-        <div className="rmer-progress">
-          <span className="rmer-progress-label">Verification progress</span>
-          <span className="rmer-progress-value">{progress == null ? '–' : `${progress}%`}</span>
-          <span className="rmer-progress-track"><span style={{ width: `${progress || 0}%` }} /></span>
-          <span className="rmer-progress-note">
-            {progress == null ? 'Nothing to verify: no potential issues in the source' : `${checksDone} of ${checks} ERs with potential issues verified`}
-          </span>
-        </div>
       </div>
 
       <ol className="rmer-steps">
         <li><b>1</b> Read the Potential Issue for each ER</li>
-        <li><b>2</b> Verify the flagged accounts off the dashboard (Go to ER Sheet → Download ER data)</li>
+        <li><b>2</b> Verify the flagged accounts off the dashboard</li>
         <li><b>3</b> Type the number of confirmed issues in Actual Issue</li>
       </ol>
 
       <div className="rmer-divider"><span>ER Breakdown</span></div>
-      <p className="rmer-scope">{scopeLabel} • {product}</p>
+      <div className="rmer-report-bar">
+        <p className="rmer-scope">{scopeLabel} • {product}</p>
+        <button type="button" className="export-btn" onClick={() => setReport(true)}>Export to PDF</button>
+        <button type="button" className="export-btn" onClick={exportExcel}>Export to Excel</button>
+      </div>
 
       <table className="rmer-table">
         <thead>
@@ -412,8 +340,7 @@ export function ErBreakdown({ region }: { region: string }) {
             <th className="left">ER Description</th>
             <th>Potential Issue</th>
             <th>Actual Issue</th>
-            <th>Hit rate</th>
-            <th>Link to ER</th>
+            <th>Status</th>
           </tr>
         </thead>
         <tbody>
@@ -439,8 +366,17 @@ export function ErBreakdown({ region }: { region: string }) {
                   branchSum={r.branchSum}
                 />
               </td>
-              <td className="rmer-hit">{(r.entry || r.branchSum) && r.potential ? hitRate(r.actual, r.entry ? r.potential : r.checkedPotential) : '–'}</td>
-              <td><button className="rmer-go" onClick={() => setSheet(r.er)}>Go to ER Sheet</button></td>
+              <td>
+                {(() => {
+                  const key = `${scopeKey}|${r.er.id}`;
+                  const st = statuses[key] || ER_STATUS[0];
+                  return (
+                    <select className={`sl-check sl-check-${ER_STATUS.indexOf(st)}`} value={st} onChange={(e) => setStatus(key, e.target.value)} aria-label={`Status ${r.er.description}`}>
+                      {ER_STATUS.map((s) => <option key={s}>{s}</option>)}
+                    </select>
+                  );
+                })()}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -448,11 +384,36 @@ export function ErBreakdown({ region }: { region: string }) {
       <p className="rmer-foot">
         Potential Issue: accounts whose ER result column in {ER_SOURCE.source} is filled and not PASS (read with Python;
         later from SQL). "No result" = the source has no column for that ER, or the column is empty. Actual Issue: entered by
-        the auditor after verification, kept in this browser only in the prototype. Hit rate = Actual Issue ÷ Potential Issue,
-        counting only what has been checked. Branch to region grouping: {ER_SOURCE.mapping} (assumption).
+        the auditor after verification. Status: the auditor's progress on each ER (Not done / In progress / Done). Both are kept
+        in this browser only in the prototype. Branch to region grouping: {ER_SOURCE.mapping} (assumption).
       </p>
 
-      {sheet && <ErSheet er={sheet} region={region} actuals={actuals} onClose={() => setSheet(null)} />}
+      {report && (
+        <ErReport
+          scope={scopeLabel}
+          product={product}
+          period={ER_AUDIT_PERIOD}
+          onClose={() => setReport(false)}
+          summary={[
+            { label: 'Total ER', value: rows.length },
+            { label: 'No Potential Issue', value: noPotential.length, note: noResult.length ? `${noResult.length} ER with no result in source` : '', alert: true },
+            { label: 'Potential Issue', value: withPotential.length, note: `${flaggedItems} items flagged`, alert: true },
+            { label: 'Actual Issue', value: anyEntered ? confirmed.length : 'xx', note: anyEntered ? `${actualItems} items confirmed` : 'Not verified yet' },
+          ]}
+          rows={rows.map((r) => ({
+            id: r.er.id,
+            description: r.er.description,
+            potential: r.potential,
+            actual: r.actual,
+            entered: Boolean(r.entry || r.branchSum),
+            status: statusOf(r.er),
+          }))}
+          flagged={flaggedByEr().flatMap(({ er, accounts }) => accounts.map((a) => ({
+            erId: er.id, erDesc: er.description, region: a.region, branch: a.branch, account: a.account,
+            customer: a.name, product: a.product, kol: a.kol, osJt: a.osJt, openDate: a.openDate,
+          })))}
+        />
+      )}
     </section>
   );
 }

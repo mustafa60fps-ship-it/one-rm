@@ -2,7 +2,7 @@
 One-off helper that wrote data/OneRM_Branch_Region_Mapping.xlsx (the reference table used by
 build_onerm_data.py). Kept so the mapping rules are visible. Edit the Excel, not this file, to correct a branch.
 
-IMPORTANT: region and city are NOT columns in OneRMAnalyticsDummy2.xlsx. They come from this mapping,
+IMPORTANT: region and city are NOT columns in the One RM dataset. They come from this mapping,
 which reads the city from the branch name and assigns the city to one of the 6 dashboard regions.
 """
 import sys
@@ -127,7 +127,7 @@ def main(src):
     rd = wb.create_sheet('Read_Me')
     for k, v in [
         ('What this is', 'Reference table for One RM Analytics: which City and Region each branch belongs to.'),
-        ('Why it exists', 'OneRMAnalyticsDummy2.xlsx has Branch_Code and Branch_Name but NO City or Region column. '
+        ('Why it exists', 'The One RM dataset has Branch_Code and Branch_Name but NO City or Region column. '
                           'The dashboard groups by the 6 CA Platform regions, so this table links each branch to one.'),
         ('Status', 'ASSUMPTIONS, NOT SOURCE DATA. City is read from the branch name; region follows the rules used on the '
                    'mortgage pages (Jabodetabek -> Jakarta, Yogyakarta -> Jabar & Jateng, Bali/NTB/NTT -> Jawa Timur & Bali Nusra). '
@@ -149,4 +149,4 @@ def main(src):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1] if len(sys.argv) > 1 else DATA_DIR / 'OneRMAnalyticsDummy2.xlsx')
+    main(sys.argv[1] if len(sys.argv) > 1 else DATA_DIR / 'OneRMAnalyticsDummy7.xlsx')

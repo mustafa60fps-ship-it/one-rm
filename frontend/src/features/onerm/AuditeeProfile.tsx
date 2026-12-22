@@ -1,11 +1,11 @@
 // One RM Analytics: "Auditee Profile" tab.
-// Sections: CIF Breakdown, Property Breakdown, Condition Breakdown, Sales Performance, Booking Trend (As of),
-// Monthly Booking Trend. Every figure is calculated from the One RM dataset
+// Sections: Sharia vs Conventional, Property Breakdown, CIF Breakdown, Condition Breakdown, Sales Performance,
+// Booking Trend (As of), Monthly Booking Trend. Every figure is calculated from the One RM dataset
 // (accounts.ts <- data/rmSampleData.ts <- backend/scripts/build_onerm_data.py).
 // Amounts are shown in Rp Mio (million). Anything the dataset does not have is shown as "Not in data".
 import { useMemo, useState, type ReactNode } from 'react';
 import { SAMPLE_META } from './data/rmSampleData';
-import { ACCOUNTS, PRODUCTS, type Account } from './accounts';
+import { ACCOUNTS, PRODUCTS, BRANCH_TYPES, type Account } from './accounts';
 import { ONERM } from './data/rmRegionData';
 
 const M = SAMPLE_META;
@@ -13,9 +13,11 @@ const PLAFOND = '#9b2a24';
 const OUTSTANDING = '#b9b4ae';
 const NPL_OS = '#e0675f';
 const COUNT = '#7d1f24';
+const ACCT_LINE = '#33302d'; // "Account Number" trend line over the grouped bars
+const TYPE_COLORS = { Sharia: '#2f7d5b', Conventional: PLAFOND };
 const LTV_TIERS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((lo) => ({ label: `${lo}-${lo + 10}%`, lo: lo / 100, hi: (lo + 10) / 100 }));
-// Outstanding per CIF, in Rp Mio (lower bound included)
-const OS_TIERS = [
+// Plafond per CIF, in Rp Mio (lower bound included)
+const PLAFOND_TIERS = [
   { label: '< 250 Mio', lo: 0, hi: 250 },
   { label: '250 - 500 Mio', lo: 250, hi: 500 },
   { label: '500 Mio - 1 Bio', lo: 500, hi: 1000 },
@@ -110,23 +112,15 @@ function PeriodSlicer({ value, onChange }: { value: Period; onChange: (p: Period
   );
 }
 
-function BranchTypeNA() {
-  return (
-    <div className="ap-slicer ap-slicer-na ap-slicer-sm">
-      <div className="ap-slicer-head"><span>Branch (Syariah/Konvensional)</span></div>
-      <p className="ap-slicer-note">Not in data: the source has no Syariah/Konvensional column. Use Area = Syariah (KCS/KCPS branches, from the branch mapping).</p>
-    </div>
-  );
-}
-
-// One set of slicers per section (like the workbook): period (optional), product, city
+// One set of slicers per section (like the workbook): period (optional), branch type, product, city
 type Filters = ReturnType<typeof useFilters>;
 
 function useFilters(withPeriod: boolean) {
   const [period, setPeriod] = useState<Period>('asof');
+  const [branchTypes, setBranchTypes] = useState<string[]>([]);
   const [products, setProducts] = useState<string[]>([]);
   const [cities, setCities] = useState<string[]>([]);
-  return { withPeriod, period, setPeriod, products, setProducts, cities, setCities };
+  return { withPeriod, period, setPeriod, branchTypes, setBranchTypes, products, setProducts, cities, setCities };
 }
 
 function Slicers({ f, cityOptions }: { f: Filters; cityOptions: string[] }) {
@@ -134,7 +128,7 @@ function Slicers({ f, cityOptions }: { f: Filters; cityOptions: string[] }) {
   return (
     <div className="ap-slicers">
       {f.withPeriod && <PeriodSlicer value={f.period} onChange={f.setPeriod} />}
-      <BranchTypeNA />
+      <ChipSlicer title="Branch Type" options={BRANCH_TYPES} value={f.branchTypes} onChange={f.setBranchTypes} />
       <ChipSlicer title="Product_Description" options={PRODUCTS} value={f.products} onChange={f.setProducts} />
       <ChipSlicer title="City" options={cityOptions} value={activeCities} onChange={f.setCities} note="From the branch mapping (not a column in the source)." />
     </div>
@@ -147,6 +141,7 @@ function applyFilters(list: Account[], f: Filters, cityOptions: string[], basis?
   const activeCities = f.cities.filter((c) => cityOptions.includes(c)); // a city picked for another Area is ignored
   return list.filter(
     (a) => (b === 'asof' ? a.status === 'Aktif' : inPeriod(a))
+      && (!f.branchTypes.length || f.branchTypes.includes(a.branchType))
       && (!f.products.length || f.products.includes(a.product))
       && (!activeCities.length || activeCities.includes(a.city)),
   );
@@ -155,6 +150,7 @@ function applyFilters(list: Account[], f: Filters, cityOptions: string[], basis?
 function filterText(f: Filters, cityOptions: string[]) {
   const c = f.cities.filter((x) => cityOptions.includes(x));
   const parts: string[] = [];
+  if (f.branchTypes.length) parts.push(f.branchTypes.join(', '));
   if (c.length) parts.push(c.length > 3 ? `${c.length} cities` : c.join(', '));
   if (f.products.length) parts.push(`${f.products.length} product${f.products.length > 1 ? 's' : ''}`);
   return parts.length ? ` • ${parts.join(' • ')}` : '';
@@ -162,38 +158,47 @@ function filterText(f: Filters, cityOptions: string[]) {
 
 interface Series { name: string; color: string }
 
-function Legend({ series, extra }: { series: Series[]; extra?: ReactNode }) {
+// acct = also show the number-of-accounts line drawn by GroupedBars
+function Legend({ series, extra, acct }: { series: Series[]; extra?: ReactNode; acct?: boolean }) {
   return (
     <ul className="ap-legend">
       {series.map((s) => <li key={s.name}><i style={{ background: s.color }} />{s.name}</li>)}
+      {acct && <li><i style={{ background: ACCT_LINE, height: 2, verticalAlign: 3 }} />Number of accounts (line above the bars)</li>}
       {extra && <li className="ap-legend-extra">{extra}</li>}
     </ul>
   );
 }
 
-/* ---------- charts (one axis; account count shown under each group instead of a second axis) ---------- */
+/* ---------- charts (bars on one axis; number of accounts as a line in its own band above the bars) ---------- */
 
 // Vertical grouped bars: groups = [{ label, accounts, values: [..] }], series = [{ name, color }]
 // width = the viewBox width; use about the card's real width so text stays at its normal size
-// fmt / tip format the values (default Rp Mio); showCount=false hides the "n acct" line
+// fmt / tip format the values (default Rp Mio); showLine=false drops the accounts line (when the bars already count accounts)
+// The accounts line (g.accounts, tagged at each point) sits in a band above the bars and never crosses them (2+ groups)
 interface BarGroup { label: string; accounts: number; values: number[] }
 type Tip = (g: BarGroup, s: Series, v: number) => string;
 
-function GroupedBars({ groups, series, height = 240, labelWidth = 0, width = 1000, fmt = mio, tip, showCount = true }: {
+function GroupedBars({ groups, series, height = 240, labelWidth = 0, width = 1000, fmt = mio, tip, showLine = true }: {
   groups: BarGroup[]; series: Series[]; height?: number; labelWidth?: number; width?: number;
-  fmt?: (v: number) => string; tip?: Tip; showCount?: boolean;
+  fmt?: (v: number) => string; tip?: Tip; showLine?: boolean;
 }) {
   const W = Math.max(width, groups.length * (series.length * 30 + 30));
-  const top = 22;
-  const bottom = (labelWidth ? 56 : 42) - (showCount ? 0 : 14);
-  const plotH = height - top - bottom;
+  const withLine = showLine && groups.length > 1;
+  const band = withLine ? 90 : 0; // accounts line band, tall enough for readable slopes
+  const svgH = height + band;
+  const top = 22 + band; // 22 = room for the value label on the tallest bar
+  const bottom = labelWidth ? 46 : 34; // room for a two-line category label
+  const plotH = svgH - top - bottom;
   const max = Math.max(1, ...groups.flatMap((g) => g.values));
   const slot = W / Math.max(1, groups.length);
   const barW = Math.min(46, (slot * 0.78) / series.length - 4);
   const y = (v: number) => top + plotH - (v / max) * plotH;
   const tipText: Tip = tip || ((g, s, v) => `${g.label} • ${s.name}: Rp ${mio(v)} Mio • ${num(g.accounts)} account${g.accounts === 1 ? '' : 's'}`);
+  const maxAcct = Math.max(1, ...groups.map((g) => g.accounts));
+  // own scale from zero inside the band: y=26 (most accounts, tag above it) down to y=band-6 (zero), clear of the bars
+  const acctPts = groups.map((g, gi) => [gi * slot + slot / 2, 26 + (1 - g.accounts / maxAcct) * (band - 32)]);
   return (
-    <svg viewBox={`0 0 ${W} ${height}`} className="ap-svg" role="img" aria-label="Bar chart">
+    <svg viewBox={`0 0 ${W} ${svgH}`} className="ap-svg" role="img" aria-label="Bar chart with number of accounts line">
       <line x1="0" x2={W} y1={top + plotH} y2={top + plotH} stroke="#d8d2cb" />
       {groups.map((g, gi) => {
         const groupW = series.length * (barW + 4) - 4;
@@ -226,18 +231,56 @@ function GroupedBars({ groups, series, height = 240, labelWidth = 0, width = 100
                       {ln.length > 20 ? `${ln.slice(0, 19)}…` : ln}
                     </text>
                   ))}
-                  {showCount && (
-                    <text x={gi * slot + slot / 2} y={top + plotH + 15 + lines.length * 13 + 2} textAnchor="middle" className="ap-count">
-                      {num(g.accounts)} acct
-                    </text>
-                  )}
                 </>
               );
             })()}
           </g>
         );
       })}
-    </svg>
+      {withLine && <polyline points={acctPts.map((p) => p.join(',')).join(' ')} fill="none" stroke={ACCT_LINE} strokeWidth="2" strokeLinejoin="round" />}
+      {withLine && acctPts.map(([x, yy], gi) => {
+        const text = num(groups[gi].accounts);
+        const w = text.length * 6.6 + 10;
+        const tagTop = yy - 23; // the band has nothing else in it, so the tag always sits right above its point
+        return (
+          <g key={groups[gi].label}>
+            <circle cx={x} cy={yy} r="4" fill="#fff" stroke={ACCT_LINE} strokeWidth="2">
+              <title>{`${groups[gi].label} • Accounts: ${text}`}</title>
+            </circle>
+            <rect x={x - w / 2} y={tagTop} width={w} height="16" rx="8" fill={ACCT_LINE} />
+            <text x={x} y={tagTop + 11.5} textAnchor="middle" className="ap-acct">{text}</text>
+          </g>
+        );
+      })}    </svg>
+  );
+}
+
+// Pie: slices = [{ name, value, color }], share of the total value
+function Pie({ slices, label }: { slices: { name: string; value: number; color: string }[]; label: string }) {
+  const total = slices.reduce((s, x) => s + x.value, 0);
+  const R = 45;
+  const C = 2 * Math.PI * R;
+  let start = 0;
+  return (
+    <div className="ap-donut-wrap">
+      <svg viewBox="0 0 200 200" className="ap-donut" role="img" aria-label={label}>
+        {/* a circle with stroke width 2R is a full pie; each slice is a dash of the stroke */}
+        {slices.map((s) => {
+          const len = total ? (s.value / total) * C : 0;
+          const el = (
+            <circle
+              key={s.name} cx="100" cy="100" r={R} fill="none" stroke={s.color} strokeWidth={2 * R}
+              strokeDasharray={`${len} ${C}`} strokeDashoffset={-start} transform="rotate(-90 100 100)"
+            >
+              <title>{`${s.name}: Rp ${mio(s.value)} Mio (${pct(s.value, total)})`}</title>
+            </circle>
+          );
+          start += len;
+          return el;
+        })}
+      </svg>
+      <Legend series={slices.map((s) => ({ name: `${s.name} ${pct(s.value, total)} (Rp ${mio(s.value)} Mio)`, color: s.color }))} />
+    </div>
   );
 }
 
@@ -423,12 +466,19 @@ export function AuditeeProfile({ region }: { region: string }) {
   const inArea = useMemo(() => ACCOUNTS.filter((a) => wholeBank || a.region === region), [region, wholeBank]);
   const cityOptions = useMemo(() => [...new Set(inArea.map((a) => a.city).filter(Boolean))].sort(), [inArea]);
 
+  const fType = useFilters(true);
   const fCif = useFilters(true);
   const fProp = useFilters(false);
   const fCond = useFilters(true);
   const fSales = useFilters(false);
   const fBook = useFilters(false);
   const fMonth = useFilters(false);
+
+  /* Sharia vs Conventional (from the source column "Branch Type") */
+  const typeBase = applyFilters(inArea, fType, cityOptions);
+  const typeTotal = agg(typeBase);
+  const byType = BRANCH_TYPES.map((t) => ({ type: t, ...agg(typeBase.filter((a) => a.branchType === t)) }));
+  const noType = typeBase.filter((a) => !a.branchType).length;
 
   /* CIF Breakdown */
   const cifBase = applyFilters(inArea, fCif, cityOptions);
@@ -443,17 +493,17 @@ export function AuditeeProfile({ region }: { region: string }) {
     return { label, accounts: g.accounts, values: [g.plafond, g.os, g.nplOs] };
   });
   const total = agg(cifBase);
-  const cifWithOs = byCif.filter((g) => g.os > 0);
-  const osTiers = OS_TIERS.map((t) => ({
-    label: t.label,
-    value: cifWithOs.filter((g) => g.os >= t.lo && g.os < t.hi).length,
-  }));
-  const rateGroups = groupBy(cifBase.filter((a) => a.rate != null), (a) => Math.floor(a.rate!)).sort((x, y) => Number(x.key) - Number(y.key))
-    .map((g) => ({ key: g.key, label: `${g.key}%`, value: g.accounts, tip: `${g.key}.00% to ${g.key}.99%: ${num(g.accounts)} accounts` }));
-  const noRate = cifBase.filter((a) => a.rate == null).length;
 
   /* Property Breakdown (audit period only) */
   const propBase = applyFilters(inArea, fProp, cityOptions, 'audit');
+  const propCif = groupBy(propBase, 'cif');
+  const plafondTiers = PLAFOND_TIERS.map((t) => ({
+    label: t.label,
+    value: propCif.filter((g) => g.plafond >= t.lo && g.plafond < t.hi).length,
+  }));
+  const rateGroups = groupBy(propBase.filter((a) => a.rate != null), (a) => Math.floor(a.rate!)).sort((x, y) => Number(x.key) - Number(y.key))
+    .map((g) => ({ key: g.key, label: `${g.key}%`, value: g.accounts, tip: `${g.key}.00% to ${g.key}.99%: ${num(g.accounts)} accounts` }));
+  const noRate = propBase.filter((a) => a.rate == null).length;
   const primSec = groupBy(propBase, 'primSec').sort((x, y) => String(x.key).localeCompare(String(y.key)))
     .map((g) => ({ label: g.key || 'Empty in source', accounts: g.accounts, values: [g.plafond, g.os] }));
   const propType = groupBy(propBase, 'propType').sort((x, y) => y.plafond - x.plafond)
@@ -531,6 +581,91 @@ export function AuditeeProfile({ region }: { region: string }) {
         <span className="rmer-banner-period">{M.period}</span>
       </div>
 
+      {/* ---------------- Sharia vs Conventional ---------------- */}
+      <div className="ap-divider"><span>Sharia vs Conventional</span></div>
+      <Slicers f={fType} cityOptions={cityOptions} />
+      <p className="ap-summary">
+        {periodText(fType)} • {scope}{filterText(fType, cityOptions)}: <b>{num(typeTotal.accounts)}</b> accounts, plafond <b>Rp {mio(typeTotal.plafond)} Mio</b>,
+        outstanding <b>Rp {mio(typeTotal.os)} Mio</b>
+      </p>
+
+      <div className="ap-grid ap-grid-4">
+        <Card
+          title="Share of Plafond"
+          sub="% of total plafond by Branch Type"
+          footnote={noType ? `${num(noType)} accounts have no Branch Type in the source and are not in the pie.` : 'From the source column "Branch Type".'}
+        >
+          <Pie slices={byType.map((t) => ({ name: t.type, value: t.plafond, color: (TYPE_COLORS as Record<string, string>)[t.type] || COUNT }))} label="Share of plafond by Branch Type" />
+        </Card>
+        {byType.map((t) => (
+          <Card
+            key={t.type}
+            title={`${t.type}: Plafond vs Outstanding (in Mio)`}
+            sub={`${num(t.accounts)} accounts • own scale per chart`}
+          >
+            <Legend series={PO_SERIES} />
+            <GroupedBars groups={[{ label: t.type, accounts: t.accounts, values: [t.plafond, t.os] }]} series={PO_SERIES} width={380} height={250} />
+          </Card>
+        ))}
+        <Card
+          title="NPL Cases: Sharia vs Conventional"
+          sub={byType.map((t) => `${t.type} ${pct(t.nplAccounts, t.accounts)} of accounts`).join(' • ')}
+          footnote="NPL cases = accounts with NPL FLAG = 1."
+        >
+          <Legend series={[{ name: 'NPL cases', color: NPL_OS }]} />
+          <GroupedBars
+            groups={byType.map((t) => ({ label: t.type, accounts: t.accounts, values: [t.nplAccounts] }))}
+            series={[{ name: 'NPL cases', color: NPL_OS }]}
+            width={380}
+            height={250}
+            fmt={countFmt}
+            tip={(g, _s, v) => `${g.label}: ${num(v)} NPL case${v === 1 ? '' : 's'} (${pct(v, g.accounts)} of its ${num(g.accounts)} accounts)`}
+            showLine={false}
+          />
+        </Card>
+      </div>
+
+      {/* ---------------- Property Breakdown ---------------- */}
+      <div className="ap-divider"><span>Property Breakdown (Audit Period Only)</span></div>
+      <Slicers f={fProp} cityOptions={cityOptions} />
+      <p className="ap-summary">
+        Opened 1 Sep 2025 to 31 Aug 2026 • {scope}{filterText(fProp, cityOptions)}: <b>{num(propTotal.accounts)}</b> accounts, plafond <b>Rp {mio(propTotal.plafond)} Mio</b>,
+        outstanding <b>Rp {mio(propTotal.os)} Mio</b> (all statuses, paid-off accounts have 0 outstanding)
+      </p>
+
+      <div className="ap-grid">
+        <Card title="Primary / Secondary Performance (in Mio)" sub="By Primary_Secondary">
+          <Legend series={PO_SERIES} acct />
+          <GroupedBars groups={primSec} series={PO_SERIES} width={480} />
+        </Card>
+        <Card title="Property Type (in Mio)" sub="By Property Type">
+          <Legend series={PO_SERIES} acct />
+          <GroupedBars groups={propType} series={PO_SERIES} width={480} />
+        </Card>
+      </div>
+
+      <Card
+        title="Performance based on LTV Tier (in Mio)"
+        sub="By LTV, in 10% tiers"
+        footnote={noLtv ? `${num(noLtv)} account${noLtv > 1 ? 's' : ''} in this selection have no LTV in the source and are not in any tier.` : undefined}
+      >
+        <Legend series={PO_SERIES} acct />
+        <GroupedBars groups={ltvTiers} series={PO_SERIES} />
+      </Card>
+
+      <div className="ap-grid">
+        <Card title="Plafond Tier (CIF Level)" sub="Number of CIF by total plafond per CIF">
+          <HBars rows={plafondTiers} fmt={countFmt} color={COUNT} labelWidth={120} />
+        </Card>
+        <Card
+          title="Interest Rate Breakdown (Percentage)"
+          sub="Number of accounts by Interest Rate, rounded down to a whole % (e.g. 5% = 5.00% to 5.99%)"
+          footnote={noRate ? `${num(noRate)} accounts have no Interest Rate in the source.` : undefined}
+        >
+          <HBars rows={rateGroups} fmt={countFmt} color={OUTSTANDING} labelWidth={60} />
+        </Card>
+      </div>
+
       {/* ---------------- CIF Breakdown ---------------- */}
       <div className="ap-divider"><span>CIF Breakdown</span></div>
       <Slicers f={fCif} cityOptions={cityOptions} />
@@ -545,7 +680,7 @@ export function AuditeeProfile({ region }: { region: string }) {
         footnote="In the source every CIF has exactly one account, so each CIF shows 1 account."
         aside={<StatBox value={num(byCif.length)} label="# of CIF" />}
       >
-        <Legend series={[{ name: 'Outstanding', color: PLAFOND }]} extra="Number under each name = accounts" />
+        <Legend series={[{ name: 'Outstanding', color: PLAFOND }]} acct />
         {topCif.length ? <GroupedBars groups={topCif} series={[{ name: 'Outstanding', color: PLAFOND }]} labelWidth={1} /> : <p className="ap-empty">No accounts in this selection.</p>}
       </Card>
 
@@ -565,58 +700,8 @@ export function AuditeeProfile({ region }: { region: string }) {
         sub="By CBP Flag. NPL Outstanding = outstanding of accounts with NPL FLAG = 1"
         footnote="CBP Flag is empty for accounts opened before 1 Jan 2025 (per the Data Dictionary); they are shown as 'Empty in source'. The meaning of CBP is not given in the source."
       >
-        <Legend series={[...PO_SERIES, { name: 'NPL Outstanding', color: NPL_OS }]} extra="Number under each group = accounts" />
+        <Legend series={[...PO_SERIES, { name: 'NPL Outstanding', color: NPL_OS }]} acct />
         <GroupedBars groups={byCbp} series={[...PO_SERIES, { name: 'NPL Outstanding', color: NPL_OS }]} />
-      </Card>
-
-      <div className="ap-grid">
-        <Card
-          title="Outstanding Tier (CIF Level)"
-          sub="Number of CIF by total outstanding per CIF"
-          footnote={cifWithOs.length < byCif.length
-            ? `${num(byCif.length - cifWithOs.length)} CIF with 0 outstanding (paid off) are not in any tier.`
-            : undefined}
-        >
-          <HBars rows={osTiers} fmt={countFmt} color={COUNT} labelWidth={120} />
-        </Card>
-        <Card
-          title="Interest Rate Breakdown (Percentage)"
-          sub="Number of accounts by Interest Rate, rounded down to a whole % (e.g. 5% = 5.00% to 5.99%)"
-          footnote={noRate ? `${num(noRate)} accounts have no Interest Rate in the source.` : undefined}
-        >
-          <HBars rows={rateGroups} fmt={countFmt} color={OUTSTANDING} labelWidth={60} />
-        </Card>
-      </div>
-
-      {/* ---------------- Property Breakdown ---------------- */}
-      <div className="ap-divider"><span>Property Breakdown (Audit Period Only)</span></div>
-      <div className="ap-slicers">
-        <ChipSlicer title="Product_Description" options={PRODUCTS} value={fProp.products} onChange={fProp.setProducts} />
-        <ChipSlicer title="City" options={cityOptions} value={fProp.cities.filter((c) => cityOptions.includes(c))} onChange={fProp.setCities} note="From the branch mapping (not a column in the source)." />
-      </div>
-      <p className="ap-summary">
-        Opened 1 Sep 2025 to 31 Aug 2026 • {scope}{filterText(fProp, cityOptions)}: <b>{num(propTotal.accounts)}</b> accounts, plafond <b>Rp {mio(propTotal.plafond)} Mio</b>,
-        outstanding <b>Rp {mio(propTotal.os)} Mio</b> (all statuses, paid-off accounts have 0 outstanding)
-      </p>
-
-      <div className="ap-grid">
-        <Card title="Primary / Secondary Performance (in Mio)" sub="By Primary_Secondary">
-          <Legend series={PO_SERIES} extra="Number under each group = accounts" />
-          <GroupedBars groups={primSec} series={PO_SERIES} width={480} />
-        </Card>
-        <Card title="Property Type (in Mio)" sub="By Property Type">
-          <Legend series={PO_SERIES} extra="Number under each group = accounts" />
-          <GroupedBars groups={propType} series={PO_SERIES} width={480} />
-        </Card>
-      </div>
-
-      <Card
-        title="Performance based on LTV Tier (in Mio)"
-        sub="By LTV, in 10% tiers"
-        footnote={noLtv ? `${num(noLtv)} account${noLtv > 1 ? 's' : ''} in this selection have no LTV in the source and are not in any tier.` : undefined}
-      >
-        <Legend series={PO_SERIES} extra="Number under each tier = accounts" />
-        <GroupedBars groups={ltvTiers} series={PO_SERIES} />
       </Card>
 
       {/* ---------------- Condition Breakdown ---------------- */}
@@ -649,11 +734,12 @@ export function AuditeeProfile({ region }: { region: string }) {
 
       <div className="ap-grid ap-grid-3">
         <Card title="KOL Outstanding (in Mio)" sub="By Kolektibilitas">
-          <Legend series={[{ name: 'Outstanding', color: PLAFOND }]} extra="Number under each = accounts" />
+          <Legend series={[{ name: 'Outstanding', color: PLAFOND }]} acct />
           <GroupedBars groups={kolGroups} series={[{ name: 'Outstanding', color: PLAFOND }]} width={380} height={250} />
         </Card>
         <Card title="Bucket Breakdown" sub="Number of accounts by Updated DPD">
-          <GroupedBars groups={dpdGroups} series={[{ name: 'Accounts', color: PLAFOND }]} width={380} height={250} fmt={countFmt} tip={countTip} showCount={false} />
+          <Legend series={[{ name: 'Accounts', color: PLAFOND }]} />
+          <GroupedBars groups={dpdGroups} series={[{ name: 'Accounts', color: PLAFOND }]} width={380} height={250} fmt={countFmt} tip={countTip} showLine={false} />
         </Card>
         <Card title="NPL Breakdown (Outstanding)" sub="NPL = accounts with NPL FLAG = 1 (Kol 3-5); On Time = the rest">
           <NplDonut npl={condTotal.nplOs} total={condTotal.os} />
@@ -669,7 +755,7 @@ export function AuditeeProfile({ region }: { region: string }) {
       </p>
 
       <Card title="Referal Performance (in Mio)" sub="By Referal">
-        <Legend series={PO_SERIES} extra="Number under each group = accounts" />
+        <Legend series={PO_SERIES} acct />
         <GroupedBars groups={referal} series={PO_SERIES} />
       </Card>
 
@@ -697,17 +783,6 @@ export function AuditeeProfile({ region }: { region: string }) {
         </Card>
       </div>
 
-      <div className="ap-card">
-        <div className="ap-kpi-row">
-          <span className="ap-kpi-label">Number of Employees</span>
-          <span className="ap-chev" aria-hidden="true">›</span>
-          <StatBox value="Not in data" label="Total CRM" na />
-          <StatBox value="Not in data" label="Total CBM" na />
-          <StatBox value="Not in data" label="Total Loan" na />
-        </div>
-        <p className="ap-foot">The source has no employee or role column, so CRM, CBM and Loan staff cannot be counted.</p>
-      </div>
-
       {/* ---------------- Booking Trend (As of) ---------------- */}
       <div className="ap-divider"><span>Booking Trend (As of)</span></div>
       <Slicers f={fBook} cityOptions={cityOptions} />
@@ -723,7 +798,7 @@ export function AuditeeProfile({ region }: { region: string }) {
       </div>
 
       <Card title="Yearly Performance (in Mio)" sub={`By Open_Date year. ${firstYear} is the earliest Open_Date year in the source.`}>
-        <Legend series={PO_SERIES} extra="Number under each year = accounts" />
+        <Legend series={PO_SERIES} acct />
         <GroupedBars groups={yearly} series={PO_SERIES} />
       </Card>
 
@@ -739,14 +814,14 @@ export function AuditeeProfile({ region }: { region: string }) {
       </Card>
 
       <Card title="Monthly Performance (in Mio)" sub="By Open_Date month">
-        <Legend series={PO_SERIES} extra="Number under each month = accounts" />
+        <Legend series={PO_SERIES} acct />
         <GroupedBars groups={monthly} series={PO_SERIES} width={1100} />
       </Card>
 
       <p className="rmer-foot">
         Source: {M.source} (amounts in Rp Mio, rounded). Region and City from {M.mapping} (not in the dataset, assumption to
-        confirm). Not in data: the Area names used in the workbook (e.g. "Jatim &amp; Bali Nusra Area VI"), the
-        Syariah/Konvensional branch flag, and employee roles (CRM, CBM, Loan).
+        confirm). Not in data: the Area names used in the workbook (e.g. "Jatim &amp; Bali Nusra Area VI").
+        Sharia / Conventional from the source column "Branch Type".
       </p>
     </section>
   );
