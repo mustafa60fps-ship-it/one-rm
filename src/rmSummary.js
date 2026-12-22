@@ -90,6 +90,7 @@ export function summaryFigures(region, actuals = loadActuals()) {
   const active = inArea.filter((a) => a.status === 'Aktif');
   const npl = active.filter((a) => a.npl);
   const kol2 = active.filter((a) => a.kol === 2);
+  const kol2Plus = active.filter((a) => a.kol >= 2); // Kol 2-5
   const booked = inArea.filter(inPeriod);
 
   /* ER Testing: all products, area level (same rule as the ER tab's "all branches" view) */
@@ -104,11 +105,12 @@ export function summaryFigures(region, actuals = loadActuals()) {
   const withPotential = ers.filter((r) => r.potential > 0).sort((x, y) => y.potential - x.potential);
 
   return {
-    inArea, active, npl, kol2, booked, ers, withPotential,
+    inArea, active, npl, kol2, kol2Plus, booked, ers, withPotential,
     os: sumOs(active),
     plafond: active.reduce((s, a) => s + a.plafondJt, 0),
     nplOs: sumOs(npl),
     kol2Os: sumOs(kol2),
+    kol2PlusOs: sumOs(kol2Plus),
     bookedPlafond: booked.reduce((s, a) => s + a.plafondJt, 0),
     noResult: ers.filter((r) => r.noResult),
     hits: withPotential.reduce((s, r) => s + r.potential, 0),
@@ -121,7 +123,7 @@ export function summaryFigures(region, actuals = loadActuals()) {
 
 export function RmSummary({ region, openTab }) {
   const {
-    active, os, plafond, npl, nplOs, kol2, kol2Os, booked, bookedPlafond,
+    active, os, plafond, npl, nplOs, kol2, kol2Os, kol2Plus, kol2PlusOs, booked, bookedPlafond,
     ers, withPotential, noResult, hits, confirmed, checkedPot, verified, flagged,
   } = summaryFigures(region);
   const [topProduct] = topBy(active, 'product', (a) => a.plafondJt, 1);
@@ -146,7 +148,7 @@ export function RmSummary({ region, openTab }) {
       <Band tab="profile" sub={`Credit quality and mix of active accounts at ${ONERM.systemDate} • bookings in the audit period`} openTab={openTab}>
         <div className="sum-stats">
           <Stat value={pct(nplOs, os)} label="NPL ratio" note={`${rp(nplOs)} • ${num(npl.length)} accounts`} alert={nplOs > 0} />
-          <Stat value={num(kol2.length)} label="Kol 2 accounts" note={`${rp(kol2Os)} • special mention`} alert={kol2.length > 0} />
+          <Stat value={num(kol2.length)} label="Kol 2 accounts" note={`${rp(kol2Os)} • special mention • Kol 2 and above: ${num(kol2Plus.length)} accounts, ${rp(kol2PlusOs)}`} alert={kol2Plus.length > 0} />
           <Stat value={num(booked.length)} label="Booked in audit period" note={`${rp(bookedPlafond)} plafond`} />
           <Stat value={topProduct ? pct(topProduct[1], plafond) : '–'} label="Top product share" note={topProduct ? topProduct[0] : 'No accounts'} />
         </div>
