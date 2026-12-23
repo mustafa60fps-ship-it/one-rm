@@ -37,7 +37,7 @@ def check_settings():
     todo = [k for k in ('SERVER', 'DATABASE', 'ONERM_VIEW') if '<TODO' in str(getattr(S, k))]
     if todo:
         raise SystemExit(f'Fill in {", ".join(todo)} in scripts/db_settings.py first.')
-    for k in ('ONERM_VIEW', 'BRANCH_MAPPING_VIEW', 'ALERT_RULES_VIEW'):
+    for k in ('ONERM_VIEW', 'ALERT_RULES_VIEW'):
         v = getattr(S, k)
         if v and not _NAME.match(v):
             raise SystemExit(f'{k} should be a view name like dbo.vw_Name, got: {v!r}')

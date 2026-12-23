@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AuditeeProfile } from './AuditeeProfile';
 import { ONERM } from './data/rmRegionData';
 
-// Expected values computed straight from data/OneRMAnalyticsDummy7.xlsx with pandas (column "Branch Type",
+// Expected values computed straight from data/OneRMAnalyticsDummy8.xlsx with pandas (column "Branch Type",
 // Status = 1, NPL FLAG = 1; plafond tiers = audit-period accounts grouped per CIF).
 test('Auditee Profile: Sharia vs Conventional figures and section order match the source', () => {
   const html = renderToStaticMarkup(<AuditeeProfile region="All areas" />);

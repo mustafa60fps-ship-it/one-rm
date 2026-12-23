@@ -67,7 +67,7 @@ function SourceNote() {
   return (
     <p className="onerm-source">
       Source: <b>{ONERM.source}</b> (sheet "{ONERM.sheet}", {ONERM.rows.toLocaleString('en-US')} rows) •
-      Position {ONERM.systemDate} (System_Date) • Region and city from <b>{ONERM.mapping}</b> (not in the dataset; assumption to confirm)
+      Position {ONERM.systemDate} (System_Date) • Region and city from the Region and City columns
     </p>
   );
 }
@@ -214,7 +214,7 @@ function RmRegionList({ go, setRmArea }: ScreenProps) {
         </div>
 
         {rows.map((r) => (
-          <button key={r.name} className={'region-row region-item' + (r.name === 'Not mapped' ? ' region-unmapped' : '')} onClick={() => open(r.name)}>
+          <button key={r.name} className="region-row region-item" onClick={() => open(r.name)}>
             <span className="region-name">
               {r.name}
               <span className="region-sub">{r.branches} branches • {r.accounts.toLocaleString('en-US')} active accounts</span>
@@ -237,8 +237,7 @@ function RmRegionList({ go, setRmArea }: ScreenProps) {
       <SourceNote />
       <p className="onerm-source">
         Plafond and Outstanding: active accounts (Status = 1). Potential issues: accounts with an ER result other than PASS;
-        only {ONERM.erWithResults.length} of the 10 ERs have results in the source. "Not mapped" = branches that are not regional
-        (Head Office-Human Resources, Centralized Private Banking Operation).
+        only {ONERM.erWithResults.length} of the 10 ERs have results in the source.
       </p>
     </Page>
   );

@@ -1,10 +1,9 @@
 """
 One RM Analytics: builds EVERY number the One RM pages show, from one dataset only.
 
-  Source data   : data/OneRMAnalyticsDummy7.xlsx (sheet "Data"; ER rules from its "Alert Rules" sheet).
+  Source data   : data/OneRMAnalyticsDummy8.xlsx (sheet "Data"; ER rules from its "Alert Rules" sheet).
                   Another file can be given:  py scripts/build_onerm_data.py "data/Other file.xlsx"
-  Reference     : data/OneRM_Branch_Region_Mapping.xlsx: City and Region per branch. The dataset has no City or
-                  Region column, so this table is the ONLY thing added on top of it (see its Read_Me sheet).
+                  City, Region and Branch Type are read from the Data sheet itself; no mapping file is used.
 
   Writes        : frontend/src/features/onerm/data/rmRegionData.ts    region list + dashboard figures
                   frontend/src/features/onerm/data/rmErData.ts        One RM Analytics Testing (ER) results per branch
@@ -40,8 +39,7 @@ from paths import DATA_DIR, FEATURES, PUBLIC_DIR  # noqa: E402
 
 SRC = FEATURES / 'onerm' / 'data'
 ER_DIR = PUBLIC_DIR / 'er-sheets'
-MAPPING_FILE = DATA_DIR / 'OneRM_Branch_Region_Mapping.xlsx'
-SOURCE_FILE = DATA_DIR / 'OneRMAnalyticsDummy7.xlsx'   # the main One RM source
+SOURCE_FILE = DATA_DIR / 'OneRMAnalyticsDummy8.xlsx'   # the main One RM source (replaces OneRMAnalyticsDummy7.xlsx)
 
 # ---------- data source: 'excel' or 'database', set in scripts/db_settings.py ----------
 import db_settings  # noqa: E402
@@ -49,19 +47,26 @@ import db_settings  # noqa: E402
 # Columns the One RM pages read from the dataset
 ONERM_COLUMNS = [
     'Account_No', 'Customer_CIF', 'Customer_Name', 'Branch_Code', 'Branch_Name', 'Sales RCS', 'Parking Branch RCS',
-    'Referal', 'Developer Name', 'Property Agent Name', 'Developer Category', 'Product_Description', 'Facility Purpose',
+    'Referal', 'Developer Name', 'Property Agent Name', 'Developer Category', 'Product_Description', 'Facility_Purpose',
     'Kolektibilitas', 'Days_Past_Due', 'Original_Balance_Equivalent_IDR', 'Balance_Equivalent_IDR', 'Open_Date',
     'Status', 'System_Date', 'Primary_Secondary', 'Property Type', 'LTV', 'CBP Flag', 'NPL FLAG',
-    'Interest Rate', 'Sales Branch RCS', 'Updated DPD', 'Branch Type',
+    'Interest Rate', 'Sales Branch RCS', 'Updated DPD', 'Branch Type', 'City', 'Region',
     # ER result columns
     'Pricing Analytics', 'Product vs Collateral Matrix', 'Minimum Booking Age', 'Takeover Below 100 Mio',
     'Land > 8 Tahun', 'NPWP Used for > 1 CIF', 'Age at Maturity', 'PENDING_DOCUMENT',
 ]
-MAPPING_COLUMNS = ['Branch_Code', 'Branch_Name', 'City', 'Region']
 # Columns used as numbers (some are text types in SQL, e.g. Kolektibilitas char(2))
 NUMERIC_COLUMNS = ['Customer_CIF', 'Kolektibilitas', 'Days_Past_Due', 'Original_Balance_Equivalent_IDR',
                    'Balance_Equivalent_IDR', 'Status', 'NPL FLAG', 'LTV', 'Interest Rate']
-REGIONS = ['Jakarta', 'Indonesia Timur & Kalimantan', 'Sumatera', 'Jawa Timur & Bali Nusra', 'Jabar & Jateng', 'Syariah', 'Not mapped']
+REGIONS = [   # the Region column of the source, in this order; any other value stops the build
+    'Region 1 - Jakarta',
+    'Region 2 - Jawa Barat & Banten',
+    'Region 3 - Jawa Tengah & DIY',
+    'Region 4 - Jawa Timur, Bali & Nusa Tenggara',
+    'Region 5 - Sumatera',
+    'Region 6 - Kalimantan, Sulawesi & Indonesia Timur',
+]
+BRANCH_FIELDS = ['Region', 'City', 'Branch Type']   # one value per branch (checked in prepare)
 STATUS = {1: 'Aktif', 2: 'Lunas'}   # Status codes as given in the Data Dictionary (1 = Active, 2 = Paid Off)
 
 # ER -> the result column in the dataset that holds it. None = the dataset has no column for this ER.
@@ -143,24 +148,12 @@ def cli_args():
     return source, (args[0] if args else None)
 
 
-def read_mapping_excel():
-    if not MAPPING_FILE.exists():
-        raise SystemExit(f'Branch mapping not found: {MAPPING_FILE}')
-    mp = pd.read_excel(MAPPING_FILE, sheet_name='Mapping', dtype=str)
-    missing = [c for c in MAPPING_COLUMNS if c not in mp.columns]
-    if missing:
-        raise SystemExit(f'{MAPPING_FILE.name} is missing columns {missing}')
-    print(f'One RM branch mapping: reading "{MAPPING_FILE.name}"')
-    return mp
-
-
 def load_excel(path=None):
     # The named main file if it is in data/; otherwise a path from the command line, or the file found by its columns
     arg = path or (str(SOURCE_FILE) if SOURCE_FILE.exists() else None)
     src, sheet = find_excel(ONERM_COLUMNS, 'One RM Analytics', arg)
     df = pd.read_excel(src, sheet_name=sheet, dtype={'Account_No': str, 'Branch_Code': str})
-    mp = read_mapping_excel()
-    return df, mp, {'file': src.name, 'sheet': sheet, 'mapping': MAPPING_FILE.name, 'alertRules': load_alert_rules(src)}
+    return df, {'file': src.name, 'sheet': sheet, 'alertRules': load_alert_rules(src)}
 
 
 def load_database():
@@ -172,13 +165,6 @@ def load_database():
     try:
         print(f'One RM: reading {S.ONERM_VIEW} on {S.SERVER}/{S.DATABASE}')
         df = D.read_view(conn, S.ONERM_VIEW)
-        if S.BRANCH_MAPPING_VIEW:
-            mp = D.read_view(conn, S.BRANCH_MAPPING_VIEW)
-            mp = mp.apply(lambda col: col.map(lambda v: None if pd.isna(v) else str(v).strip()))  # empty stays empty
-            mapping = S.BRANCH_MAPPING_VIEW
-        else:
-            mp = read_mapping_excel()
-            mapping = MAPPING_FILE.name
         rules = {}
         if S.ALERT_RULES_VIEW:
             ar = D.read_view(conn, S.ALERT_RULES_VIEW)
@@ -187,7 +173,7 @@ def load_database():
     finally:
         conn.close()
     df = normalize_db_types(df)
-    return df, mp, {'file': f'{S.DATABASE}.{S.ONERM_VIEW}', 'sheet': '-', 'mapping': mapping, 'alertRules': rules}
+    return df, {'file': f'{S.DATABASE}.{S.ONERM_VIEW}', 'sheet': '-', 'alertRules': rules}
 
 
 def normalize_db_types(df):
@@ -218,30 +204,30 @@ def load_source(source=None, path=None):
     return load_database() if source == 'database' else load_excel(path)
 
 
-def prepare(df, mp):
+def prepare(df):
     df.columns = [str(c).strip() for c in df.columns]
     missing = [c for c in ONERM_COLUMNS if c not in df.columns]
     if missing:
         raise SystemExit(f'Missing columns: {missing}')
-    # Dummy7 split the combined column; a row has a developer or an agent, never both (Developer Category says which)
+    # A row has a developer or a property agent, never both (Developer Category says which)
     df['Developer/Property Agent Name'] = df['Developer Name'].fillna(df['Property Agent Name'])
-    df['Facility_Purpose'] = df['Facility Purpose']
-    # Dummy7 has its own City / Region; the dashboard keeps the mapping file's 6 regions, so drop these before the merge
-    df = df.drop(columns=[c for c in ('City', 'Region') if c in df.columns])
+    # Short codes in the source ("221"); padded to the 5 digits that Parking Branch RCS uses ("00221 - ...")
     df['Branch_Code'] = df['Branch_Code'].astype(str).str.strip().str.zfill(5)
-    mp['Branch_Code'] = mp['Branch_Code'].astype(str).str.strip().str.zfill(5)
     for c in ['Open_Date', 'System_Date']:
         df[c] = pd.to_datetime(df[c])
-    df = df.merge(mp[['Branch_Code', 'City', 'Region']], on='Branch_Code', how='left')
-    unmapped = df['Region'].isna()
-    if unmapped.any():
-        print(f'WARNING: {unmapped.sum()} rows have a Branch_Code missing from the mapping; shown as "Not mapped"')
-        df.loc[unmapped, 'Region'] = 'Not mapped'
-        df.loc[unmapped, 'City'] = ''
-    df['City'] = df['City'].fillna('')
+    for c in BRANCH_FIELDS:
+        df[c] = df[c].map(lambda v: v.strip() if isinstance(v, str) else v)
+    empty = df['Region'].isna() | df['Region'].eq('')
+    if empty.any():
+        raise SystemExit(f'{int(empty.sum())} rows have no Region in the source; every row needs one.')
     unknown = sorted(set(df['Region']) - set(REGIONS))
     if unknown:
-        raise SystemExit(f'Unknown region names in the mapping: {unknown}. Allowed: {REGIONS}')
+        raise SystemExit(f'Unknown region names in the source: {unknown}. Allowed: {REGIONS}')
+    # The pages treat Region, City and Branch Type as properties of the branch
+    mixed = [c for c in BRANCH_FIELDS if (df.groupby('Branch_Name')[c].nunique(dropna=False) > 1).any()]
+    if mixed:
+        raise SystemExit(f'Some branches have more than one value of {mixed} in the source.')
+    df['City'] = df['City'].fillna('')
     return df
 
 
@@ -299,7 +285,7 @@ def region_payload(df, ers, meta):
             'issues': int(any_flag[allr.index].sum()) if any_flag is not None else None,
         })
     data = {
-        'source': meta['file'], 'sheet': meta['sheet'], 'mapping': meta['mapping'],
+        'source': meta['file'], 'sheet': meta['sheet'],
         'systemDate': df['System_Date'].max().strftime('%d %b %Y'),
         'rows': int(len(df)), 'activeRows': int(len(active)),
         'erWithResults': with_results,
@@ -318,7 +304,7 @@ def region_payload(df, ers, meta):
 
 
 def write_region_js(data, meta):
-    js = (f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]} + {meta["mapping"]}. Do not edit by hand.\n'
+    js = (f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]}. Do not edit by hand.\n'
           '// Every number here is calculated from the dataset; nothing is typed in.\n'
           "import type { OneRmData } from '../types';\n\n"
           f'export const ONERM: OneRmData = {json.dumps(data, indent=1, ensure_ascii=False)};\n')
@@ -381,7 +367,7 @@ def write_er_excel(e, df, meta):
         ('Rule (from the source file)', e['rule'] or 'No rule given in the source file'),
         ('Rows tested (per the source file)', e['rowsTested'] or '-'),
         ('Accounts in this file', f'{len(rows):,}' if e['status'] == 'result' else 'None (no result in the source)'),
-        ('Region / City', f'Not in the source; from {meta["mapping"]} (assumption, see its Read_Me).'),
+        ('Region / City', 'From the Region and City columns of the source.'),
         ('Important', 'DUMMY DATA for the prototype.'),
     ]:
         rd.append([k, v])
@@ -411,7 +397,7 @@ def er_payload(df, ers, meta):
                         'status': e['status'], 'values': e['values'], 'rule': e['rule'], 'rowsTested': e['rowsTested'],
                         'file': f'{e["id"]}.xlsx'})
     return {
-        'ER_SOURCE': {'source': meta['file'], 'sheet': meta['sheet'], 'mapping': meta['mapping'], 'rows': int(len(df))},
+        'ER_SOURCE': {'source': meta['file'], 'sheet': meta['sheet'], 'rows': int(len(df))},
         'ER_AUDIT_PERIOD': ER_AUDIT_PERIOD, 'ER_LIST': er_list, 'ER_PRODUCTS': ['Mortgage'],
         'ER_BRANCHES': branches, 'ER_POTENTIAL': potential,
     }
@@ -422,7 +408,7 @@ def write_er_js(df, ers, meta, p):
     for e in ers:
         write_er_excel(e, df, meta)
     js = (
-        f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]} + {meta["mapping"]}. Do not edit by hand.\n'
+        f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]}. Do not edit by hand.\n'
         '// ER_POTENTIAL[branch][ER] = accounts whose ER result column is filled and not PASS;\n'
         '// null = the source has no result for that ER (column missing or empty).\n'
         "import type { ErBranches, ErDef, ErPotential, ErSource } from '../types';\n\n"
@@ -495,7 +481,7 @@ def sample_payload(df, meta, ers):
             int(r['_ers']),
         ])
     meta_js = {
-        'source': meta['file'], 'mapping': meta['mapping'], 'period': ER_AUDIT_PERIOD,
+        'source': meta['file'], 'period': ER_AUDIT_PERIOD,
         'auditFrom': '2025-09-01', 'auditTo': '2026-08-31',
         'types': SAMPLE_TYPES, 'branches': branches, 'lists': lists, 'fields': fields,
         'statuses': sorted(set(STATUS.get(int(s), str(s)) for s in df['Status'].unique())),
@@ -510,7 +496,7 @@ def sample_payload(df, meta, ers):
 def write_sample_js(p, meta):
     meta_js, rows = p['SAMPLE_META'], p['SAMPLE_ROWS']
     js = (
-        f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]} + {meta["mapping"]}. Do not edit by hand.\n'
+        f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]}. Do not edit by hand.\n'
         '// Rows store positions in the lists in SAMPLE_META (-1 = empty in the source); see SampleTab.tsx.\n'
         "import type { SampleMeta, SampleRow } from '../types';\n\n"
         f'export const SAMPLE_META: SampleMeta = {json.dumps(meta_js, ensure_ascii=False)};\n\n'
@@ -521,8 +507,8 @@ def write_sample_js(p, meta):
 
 def build_payloads(source=None, path=None):
     """Everything the One RM pages show, as plain dicts. Used by main() below and by the FastAPI app (backend/app/services.py)."""
-    df, mp, meta = load_source(source, path)
-    df = prepare(df, mp)
+    df, meta = load_source(source, path)
+    df = prepare(df)
     ers = er_results(df, meta['alertRules'])
     sample, pools = sample_payload(df, meta, ers)
     return {'df': df, 'ers': ers, 'meta': meta, 'pools': pools,
@@ -542,6 +528,8 @@ def main():
         print(f'  {e["id"]} {e["status"]:8} column={e["column"]!s:30} potential issues={n}'
               f'  (Alert Rules sheet says: {e["ruleAlertCount"] or "-"})')
     print(f'  Sample pools: {pools}')
+    print('  Accounts per region: ' + ', '.join(f'{r} = {int((df["Region"] == r).sum()):,}' for r in REGIONS))
+    print('  Accounts per Branch Type: ' + ', '.join(f'{k} = {v:,}' for k, v in df['Branch Type'].value_counts(dropna=False).items()))
 
 
 if __name__ == '__main__':

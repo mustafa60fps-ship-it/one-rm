@@ -464,7 +464,7 @@ function rmMethod(scope: string): Method {
         rows: [
           ['ER results in the source', 'For each ER, the result column it is read from and the values found. A potential issue is a filled value other than PASS. "Empty" = the column is NULL in every row. "No column" = the dataset has no result for this ER.', 'Pricing Analytics, Minimum Booking Age, ...'],
           ['Region overview', 'Branches, active accounts, plafond, outstanding and potential issues per region. All areas = the sum of all rows.', 'as above'],
-          ['Region and city', `Not in the dataset. Each Branch_Code is linked to a city and region by ${ONERM.mapping}, which is an assumption to be confirmed (see its Read_Me sheet).`, 'Branch_Code + mapping'],
+          ['Region and city', 'Read from the Region and City columns of the source; every row has a region.', 'Region, City'],
         ],
       },
       {
@@ -477,7 +477,7 @@ function rmMethod(scope: string): Method {
       'Money: Rp B = billion, Rp T = trillion (1 T = 1,000 B), rounded.',
       'DUMMY DATA: the source file is a prototype dataset. In the secure system the same script reads the SQL tables.',
     ],
-    footerLines: [`Source: ${ONERM.source} + ${ONERM.mapping}`, 'Summary figures only'],
+    footerLines: [`Source: ${ONERM.source}`, 'Summary figures only'],
   };
 }
 
@@ -558,7 +558,7 @@ export function RmBulletin({ area, onClose }: { area: string; onClose: () => voi
         </Block>
       </div>
 
-      <Block title="Region overview" sub={`Active accounts. Region from ${ONERM.mapping}${wholeBank ? '' : `. Highlighted: ${area}`}`}>
+      <Block title="Region overview" sub={`Active accounts. Region from the source's Region column${wholeBank ? '' : `. Highlighted: ${area}`}`}>
         <Table
           rows={[...regions, total]}
           highlight={(r) => r.name === area}
@@ -579,7 +579,7 @@ export function RmBulletin({ area, onClose }: { area: string; onClose: () => voi
         </ul>
       </Block>
 
-      <Footer lines={[`Source: ${ONERM.source} + ${ONERM.mapping}`, 'Summary figures only, no customer-level information']} />
+      <Footer lines={[`Source: ${ONERM.source}`, 'Summary figures only, no customer-level information']} />
     </BulletinPreview>
   );
 }
@@ -644,7 +644,7 @@ export function ErReport({ summary, rows, flagged, scope, product, period, onClo
         ) : <p>No account has a potential issue in this scope.</p>}
       </Block>
       <p className="bl-flow-foot">
-        Source: {ER_SOURCE.source} (dummy data) • Actual Issue and Status entered in this browser • Region grouping: {ER_SOURCE.mapping} (assumption)
+        Source: {ER_SOURCE.source} (dummy data) • Actual Issue and Status entered in this browser • Region grouping: the source's Region column
       </p>
     </BulletinPreview>
   );

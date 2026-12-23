@@ -12,7 +12,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import db_settings as S  # noqa: E402
 
 ONERM_COLUMNS_FILE = Path(__file__).resolve().parent / 'build_onerm_data.py'
-MAPPING_COLUMNS = ['Branch_Code', 'Branch_Name', 'City', 'Region']
 RULE_COLUMNS = ['Result column', 'Rule used (assumptions marked)', 'Rows tested', 'ALERT count']
 
 
@@ -67,7 +66,7 @@ def main():
         print(f'    {e}')
         return 1
     print(f'    SERVER={S.SERVER}  DATABASE={S.DATABASE}')
-    print(f'    ONERM_VIEW={S.ONERM_VIEW}  BRANCH_MAPPING_VIEW={S.BRANCH_MAPPING_VIEW}  ALERT_RULES_VIEW={S.ALERT_RULES_VIEW}')
+    print(f'    ONERM_VIEW={S.ONERM_VIEW}  ALERT_RULES_VIEW={S.ALERT_RULES_VIEW}')
 
     step(4, 'Connect with your Windows login')
     try:
@@ -96,12 +95,10 @@ def main():
         print(f'    FAILED: {e}')
         ok = False
 
-    for n_, label, view, need in [(6, 'branch mapping (BRANCH_MAPPING_VIEW)', S.BRANCH_MAPPING_VIEW, MAPPING_COLUMNS),
-                                  (7, 'ER rule text (ALERT_RULES_VIEW)', S.ALERT_RULES_VIEW, RULE_COLUMNS)]:
+    for n_, label, view, need in [(6, 'ER rule text (ALERT_RULES_VIEW)', S.ALERT_RULES_VIEW, RULE_COLUMNS)]:
         step(n_, f'Optional: {label}' + (f' {view}' if view else ''))
         if not view:
-            print('    Not set: ' + ('using data/OneRM_Branch_Region_Mapping.xlsx' if need is MAPPING_COLUMNS
-                                      else 'ER rule text will not be shown'))
+            print('    Not set: ER rule text will not be shown')
             continue
         try:
             ok &= compare(view, list(D.read_view(conn, view, top=5).columns), need)

@@ -130,7 +130,7 @@ function Slicers({ f, cityOptions }: { f: Filters; cityOptions: string[] }) {
       {f.withPeriod && <PeriodSlicer value={f.period} onChange={f.setPeriod} />}
       <ChipSlicer title="Branch Type" options={BRANCH_TYPES} value={f.branchTypes} onChange={f.setBranchTypes} />
       <ChipSlicer title="Product_Description" options={PRODUCTS} value={f.products} onChange={f.setProducts} />
-      <ChipSlicer title="City" options={cityOptions} value={activeCities} onChange={f.setCities} note="From the branch mapping (not a column in the source)." />
+      <ChipSlicer title="City" options={cityOptions} value={activeCities} onChange={f.setCities} />
     </div>
   );
 }
@@ -685,7 +685,7 @@ export function AuditeeProfile({ region }: { region: string }) {
       </Card>
 
       <div className="ap-grid">
-        <Card title="City (in Mio)" sub={`Top ${Math.min(TOP_N, byCity.length)} of ${byCity.length} by plafond`} footnote="City is read from the branch name (OneRM_Branch_Region_Mapping.xlsx); the source has no City column.">
+        <Card title="City (in Mio)" sub={`Top ${Math.min(TOP_N, byCity.length)} of ${byCity.length} by plafond`} footnote="From the City column of the source.">
           <Legend series={PO_SERIES} />
           <PairBars rows={byCity.slice(0, TOP_N)} />
         </Card>
@@ -819,8 +819,7 @@ export function AuditeeProfile({ region }: { region: string }) {
       </Card>
 
       <p className="rmer-foot">
-        Source: {M.source} (amounts in Rp Mio, rounded). Region and City from {M.mapping} (not in the dataset, assumption to
-        confirm). Not in data: the Area names used in the workbook (e.g. "Jatim &amp; Bali Nusra Area VI").
+        Source: {M.source} (amounts in Rp Mio, rounded). Region, City and Branch Type are columns of the source.
         Sharia / Conventional from the source column "Branch Type".
       </p>
     </section>

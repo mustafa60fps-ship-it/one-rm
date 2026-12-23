@@ -30,6 +30,6 @@ test('shows the main menu and opens the CA Platform module', async () => {
 test('opens the One RM Analytics region list (One RM dataset)', () => {
   render(<App />);
   fireEvent.click(screen.getAllByText('Open module')[1]);
-  expect(screen.getByText('Jakarta')).toBeInTheDocument();
-  expect(screen.getByText(/2,862 active accounts/)).toBeInTheDocument();
+  expect(screen.getByText('Region 1 - Jakarta')).toBeInTheDocument();
+  expect(screen.getByText(/2,182 active accounts/)).toBeInTheDocument();
 });

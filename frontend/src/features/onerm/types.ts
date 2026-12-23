@@ -14,7 +14,6 @@ export interface OneRmRegion {
 export interface OneRmData {
   source: string;
   sheet: string;
-  mapping: string;
   systemDate: string;
   rows: number;
   activeRows: number;
@@ -23,7 +22,7 @@ export interface OneRmData {
   notInSource: { label: string; needs: string }[];
 }
 
-export interface ErSource { source: string; sheet: string; mapping: string; rows: number }
+export interface ErSource { source: string; sheet: string; rows: number }
 
 export interface ErDef {
   id: string;
@@ -49,7 +48,6 @@ export interface SampleBranch { name: string; code: string; region: string; city
 
 export interface SampleMeta {
   source: string;
-  mapping: string;
   period: string;
   auditFrom: string;
   auditTo: string;

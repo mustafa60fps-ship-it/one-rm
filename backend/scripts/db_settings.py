@@ -10,11 +10,11 @@ How to use
   3. Switch:   set DATA_SOURCE = 'database' below (or run once with:  python scripts/build_onerm_data.py --source database)
   4. Rebuild:  python scripts/build_onerm_data.py   -> the dashboard data files in frontend/src/features/onerm/data/ are rebuilt from SQL Server
 
-The view must return the SAME column names as the "Data" sheet of data/OneRMAnalyticsDummy7.xlsx.
+The view must return the SAME column names as the "Data" sheet of data/OneRMAnalyticsDummy8.xlsx.
 The full list is in sql/onerm_view_template.sql (and in ONERM_COLUMNS in build_onerm_data.py).
 """
 
-# 'excel'    = read data/OneRMAnalyticsDummy7.xlsx (prototype, dummy data)
+# 'excel'    = read data/OneRMAnalyticsDummy8.xlsx (prototype, dummy data)
 # 'database' = read the SQL Server views below
 DATA_SOURCE = 'excel'
 
@@ -24,10 +24,6 @@ DATABASE = '<TODO database name>'        # e.g. 'AuditAnalytics'
 
 # One row per account, same columns as the Excel "Data" sheet
 ONERM_VIEW = '<TODO schema>.<TODO one_rm_view>'           # e.g. 'dbo.vw_OneRM_Mortgage'
-
-# Branch -> City and Region (columns Branch_Code, Branch_Name, City, Region).
-# None = keep using data/OneRM_Branch_Region_Mapping.xlsx (the 6 dashboard regions are our own grouping).
-BRANCH_MAPPING_VIEW = None                                  # e.g. 'dbo.vw_Branch_Region'
 
 # Rule text per ER result column (columns: Result column, Rule used (assumptions marked), Rows tested, ALERT count).
 # None = the dashboard shows the ER results without the rule text.

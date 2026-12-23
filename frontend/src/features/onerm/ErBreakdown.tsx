@@ -259,7 +259,7 @@ export function ErBreakdown({ region }: { region: string }) {
       ['Report', 'One RM Analytics Testing: accounts with potential issues, one sheet per ER'],
       ['Scope', `${scopeLabel} • ${product} • ${ER_AUDIT_PERIOD}`],
       ['Potential issue', 'The ER result column in the source is filled and not PASS. An account flagged by several ERs is on each of those sheets.'],
-      ['Source', `${ER_SOURCE.source}; Region and City from ${ER_SOURCE.mapping} (assumption)`],
+      ['Source', `${ER_SOURCE.source}; Region and City from its Region and City columns`],
       ['Downloaded', new Date().toLocaleString('en-GB')],
       ['Important', 'DUMMY DATA for the dashboard mock-up. All records are synthetic.'],
     ];
@@ -385,7 +385,7 @@ export function ErBreakdown({ region }: { region: string }) {
         Potential Issue: accounts whose ER result column in {ER_SOURCE.source} is filled and not PASS (read with Python;
         later from SQL). "No result" = the source has no column for that ER, or the column is empty. Actual Issue: entered by
         the auditor after verification. Status: the auditor's progress on each ER (Not done / In progress / Done). Both are kept
-        in this browser only in the prototype. Branch to region grouping: {ER_SOURCE.mapping} (assumption).
+        in this browser only in the prototype. Branch to region grouping: the source's Region column.
       </p>
 
       {report && (

@@ -23,7 +23,7 @@ def get_data(refresh=False):
             p = B.build_payloads()            # source = DATA_SOURCE in scripts/db_settings.py
             _cache['data'] = {
                 'regions': p['regions'], 'er': p['er'], 'accounts': p['accounts'],
-                'info': {'source': p['meta']['file'], 'mapping': p['meta']['mapping'], 'rows': int(len(p['df'])),
+                'info': {'source': p['meta']['file'], 'rows': int(len(p['df'])),
                          'loadedAt': datetime.now().isoformat(timespec='seconds')},
             }
             _cache['at'] = time.time()

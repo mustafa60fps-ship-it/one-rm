@@ -229,7 +229,7 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
       ['Sample rule', `${gType.rule} (rule chosen for the prototype, to be confirmed)`],
       ['Priority when a limit is applied', 'Highest Kol, then largest outstanding (mismatch product vs purpose is not in the source)'],
       ['Accounts', `${rows.length} (${uniq(rows.map((a) => a.branch)).length} branches)`],
-      ['Source', `${M.source}; Region and City from ${M.mapping} (not in the dataset, assumption to confirm)`],
+      ['Source', `${M.source}; Region and City from its Region and City columns`],
       ['Downloaded', new Date().toLocaleString('en-GB')],
       ['Important', 'DUMMY DATA for the dashboard mock-up. All records are synthetic.'],
     ];
@@ -427,8 +427,8 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
       </>)}
 
       <p className="rmer-foot">
-        {type.description} Source: {M.source} (dummy data; later SQL). Region and City: {M.mapping} (not in the dataset,
-        assumption to confirm). The table appears after Generate Sample and keeps the filters of that click; the Excel download
+        {type.description} Source: {M.source} (dummy data; later SQL). Region and City: columns of the source.
+        The table appears after Generate Sample and keeps the filters of that click; the Excel download
         records them and the generate time, plus blank Status Pengecekan, Validation and Auditor note columns for the auditor.
       </p>
     </section>

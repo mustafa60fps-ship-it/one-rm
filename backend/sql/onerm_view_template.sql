@@ -1,8 +1,8 @@
 /* =====================================================================================================
    One RM Analytics: the view the dashboard reads  (TEMPLATE, adjust the FROM part to the real tables)
 
-   The dashboard needs exactly these 35 column names (same as the "Data" sheet of
-   data/OneRMAnalyticsDummy7.xlsx). One row per account, all statuses (1 = Active, 2 = Paid Off).
+   The dashboard needs exactly these 39 column names (same as the "Data" sheet of
+   data/OneRMAnalyticsDummy8.xlsx). One row per account, all statuses (1 = Active, 2 = Paid Off).
    Types are the ones in the dummy file's Data Dictionary; the script converts text/decimal types itself.
 
    After creating the views:
@@ -28,7 +28,7 @@ SELECT
     src.[Property Agent Name],                -- nvarchar(543)
     src.[Developer Category],                 -- nvarchar(543)
     src.[Product_Description],                -- varchar(100)
-    src.[Facility Purpose],                   -- nvarchar(543)
+    src.[Facility_Purpose],                   -- nvarchar(543)
     src.[Kolektibilitas],                     -- char(2)
     src.[Days_Past_Due],                      -- numeric
     src.[Original_Balance_Equivalent_IDR],    -- numeric
@@ -44,6 +44,9 @@ SELECT
     src.[Interest Rate],                      -- numeric
     src.[Sales Branch RCS],                   -- nvarchar(500)
     src.[Updated DPD],                        -- varchar(9)
+    src.[Branch Type],                        -- 'Conventional' or 'Sharia'
+    src.[City],                               -- branch city
+    src.[Region],                             -- one of the 6 regions, e.g. 'Region 1 - Jakarta' (see REGIONS in build_onerm_data.py)
     src.[Pricing Analytics],                  -- text
     src.[Product vs Collateral Matrix],       -- text
     src.[Minimum Booking Age],                -- text
@@ -53,19 +56,6 @@ SELECT
     src.[Age at Maturity],                    -- text
     src.[PENDING_DOCUMENT]                    -- text
 FROM dbo.<TODO_source_table> AS src;            -- TODO: the real table(s) / joins
-GO
-
-
-/* Optional: branch -> City and Region. Without it the scripts keep using data/OneRM_Branch_Region_Mapping.xlsx.
-   Region must be one of: Jakarta, Indonesia Timur & Kalimantan, Sumatera, Jawa Timur & Bali Nusra, Jabar & Jateng, Syariah, Not mapped. */
-CREATE OR ALTER VIEW dbo.vw_Branch_Region       -- TODO
-AS
-SELECT
-    Branch_Code,                                 -- varchar(5), same codes as in the One RM view
-    Branch_Name,
-    City,
-    Region
-FROM dbo.<TODO_branch_master>;
 GO
 
 
