@@ -11,11 +11,13 @@ export interface Overview {
   source: string;
   sourceMode: string;
   asOf: string;
+  /** why there is no Mortgage data (then regions is empty and regional / mortgage are null) */
+  detail?: string;
   regions: OverviewRegion[];
   products: OverviewProduct[];
   regional: {
     region: string; filters: string[]; kpis: Kpi[]; products: ValueItem[]; branches: ValueItem[]; branchTarget: number;
-  };
+  } | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   mortgage: any;
 }

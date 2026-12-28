@@ -57,7 +57,7 @@ def api_root(request: Request):
 @app.get('/api/health/', tags=['meta'])
 @app.get('/api/health', include_in_schema=False)
 def health():
-    """Is the API up, which sources it reads (mortgage: Excel/DB; One RM: Excel/SQL Server)."""
+    """Is the API up, which sources it reads (mortgage: SQL Server/Excel/DB; One RM: SQL Server/Excel)."""
     return {
         'status': 'ok',
         'ok': True,

@@ -46,7 +46,7 @@ export function ApiNotice({ loading, error, onRetry, source, sourceMode }: {
     return (
       <div className="api-banner api-banner-error" role="alert">
         <span>
-          Failed to load backend API: <strong>{error}</strong>. Start the API with: npm run api (port 8000).
+          No data loaded: <strong>{error}</strong> If the API is not running, start it with: npm run api (port 8000).
         </span>
         {onRetry && (
           <button className="link-btn" onClick={onRetry}>
@@ -62,7 +62,7 @@ export function ApiNotice({ loading, error, onRetry, source, sourceMode }: {
   if (source) {
     return (
       <div className="api-source-pill">
-        Source: <strong>{source}</strong> ({sourceMode === 'db' ? 'PostgreSQL / DB' : 'Excel'})
+        Source: <strong>{source}</strong> ({sourceMode === 'sqlserver' ? 'SQL Server' : sourceMode === 'db' ? 'PostgreSQL / DB' : 'Excel'})
       </div>
     );
   }

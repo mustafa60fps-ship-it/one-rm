@@ -1,23 +1,27 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AuditeeProfile } from './AuditeeProfile';
 import { ONERM } from './data/rmRegionData';
 
-// Expected values computed straight from data/OneRMAnalyticsDummy8.xlsx with pandas (column "Branch Type",
-// Status = 1, NPL FLAG = 1; plafond tiers = audit-period accounts grouped per CIF).
+// Expected values worked out by hand from the six made-up rows (Status = 1, NPL FLAG = 1; plafond tiers =
+// audit-period accounts grouped per CIF).
+// Made-up rows from backend/tests/test_sql_source.py
+vi.mock('./data/rmRegionData', () => import('../../test/onerm.json'));
+vi.mock('./data/rmErData', () => import('../../test/onerm.json'));
+vi.mock('./data/rmSampleData', () => import('../../test/onerm.json'));
+
 test('Auditee Profile: Sharia vs Conventional figures and section order match the source', () => {
   const html = renderToStaticMarkup(<AuditeeProfile region="All areas" />);
   const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  expect(text).toContain('Sharia 1.20% (Rp 72,668 Mio)');
-  expect(text).toContain('Conventional 98.80% (Rp 5,974,690 Mio)');
-  expect(text).toContain('Sharia: Plafond vs Outstanding (in Mio) 93 accounts');
-  expect(text).toContain('Conventional: Plafond vs Outstanding (in Mio) 7,751 accounts');
+  expect(text).toContain('Sharia 26.67% (Rp 800 Mio)');
+  expect(text).toContain('Conventional 73.33% (Rp 2,200 Mio)');
+  expect(text).toContain('Sharia: Plafond vs Outstanding (in Mio) 2 accounts');
+  expect(text).toContain('Conventional: Plafond vs Outstanding (in Mio) 3 accounts');
   // NPL cases have their own bar chart (one bar per Branch Type), not a number in the corner of each card
-  expect(text).toContain('NPL Cases: Sharia vs Conventional Conventional 3.15% of accounts • Sharia 3.23% of accounts');
-  expect(text).toContain('Sharia: 3 NPL cases (3.23% of its 93 accounts)');
-  expect(text).toContain('Conventional: 244 NPL cases (3.15% of its 7,751 accounts)');
-  // Conventional outstanding is 4,052,444.18 in the source; the pipeline rounds each account to 0.1 Mio, so it sums to 4,052,445
-  ['72,668', '47,054', '5,974,690', '4,052,445'].forEach((v) => expect(text).toContain(v));
+  expect(text).toContain('NPL Cases: Sharia vs Conventional Conventional 33.33% of accounts • Sharia 50.00% of accounts');
+  expect(text).toContain('Sharia: 1 NPL case (50.00% of its 2 accounts)');
+  expect(text).toContain('Conventional: 1 NPL case (33.33% of its 3 accounts)');
+  ['800', '600', '2,200', '1,500'].forEach((v) => expect(text).toContain(v));
 
   const order = ['Sharia vs Conventional', 'Property Breakdown', 'CIF Breakdown', 'Condition Breakdown',
     'Sales Performance', 'Booking Trend (As of)', 'Monthly Booking Trend'].map((s) => text.indexOf(s));
@@ -26,7 +30,7 @@ test('Auditee Profile: Sharia vs Conventional figures and section order match th
   // Plafond Tier now lives in Property Breakdown (before CIF Breakdown)
   const tiers = text.slice(text.indexOf('Plafond Tier (CIF Level)'), text.indexOf('Interest Rate Breakdown'));
   expect(text.indexOf('Plafond Tier (CIF Level)')).toBeLessThan(order[2]);
-  expect((tiers.match(/Mio \d+|Bio \d+/g) ?? []).map((s) => +s.split(' ')[1])).toEqual([62, 215, 359, 155, 16, 3, 2, 0]);
+  expect((tiers.match(/Mio \d+|Bio \d+/g) ?? []).map((s) => +s.split(' ')[1])).toEqual([0, 0, 1, 1, 0, 0, 0, 0]);
 
   expect(text).not.toContain('Number of Employees');
   expect(text).not.toContain('Outstanding Tier');

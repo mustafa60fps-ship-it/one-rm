@@ -3,15 +3,12 @@
 // Summary figures only: no customer names or account numbers.
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import kprData from '../mortgage/data/kprData';
+import type { KprData, KprView } from '../mortgage/types';
 import { ONERM } from '../onerm/data/rmRegionData';
 import { ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_SOURCE } from '../onerm/data/rmErData';
 import { rp, pct, num } from '../../lib/format';
 import { summaryFigures, rp as rpJt } from '../onerm/Summary';
 import type { ErDef, OneRmRegion } from '../onerm/types';
-
-type KprView = (typeof kprData.views)['All regions'];
-const KPR_VIEWS: Record<string, KprView> = kprData.views;
 
 const KOL_COLORS = ['#8cbf6b', '#e9b949', '#e58e3a', '#d4642f', '#a8322a'];
 const MAX_ROWS = 6;
@@ -248,14 +245,10 @@ function MethodPage({ title, scope, position, intro, groups, notes, footerLines 
   );
 }
 
-// Page 2 of the mortgage bulletin. Definitions follow scripts/build_kpr_data.py: change both together.
-function mortgageMethod(v: KprView, scope: string): Method {
+// Page 2 of the mortgage bulletin. Definitions follow backend/app/mortgage/analytics.py: change both together.
+function mortgageMethod(kprData: KprData, v: KprView, scope: string): Method {
   const unit = v.unitLabel;
-  const unitRule = ({
-    Region: 'Each of the 6 CA Platform regions. Region comes from the Area column (Area Jakarta, Tangerang, Bekasi → Jakarta, etc.); every account at a Syariah branch counts under Syariah only.',
-    Area: `Each area inside ${scope}, from the Area column ("Area " removed from the name).`,
-    Branch: `Each branch inside ${scope}, from the Branch_Name column.`,
-  } as Record<string, string>)[unit];
+  const unitRule = unit === 'Region' ? 'Each region in the Region column.' : `Each branch inside ${scope}, from the Branch_Name column.`;
   return {
     title: 'Mortgage Bulletin',
     scope,
@@ -266,9 +259,9 @@ function mortgageMethod(v: KprView, scope: string): Method {
         heading: 'Headline numbers',
         rows: [
           ['Outstanding', 'Sum of the current balance of all open accounts.', 'Balance_Equivalent_IDR'],
-          ['Plafond', 'Sum of the original facility amount of all open accounts.', 'Original_Balance_Equivalent_IDR/ Plafon'],
+          ['Plafond', 'Sum of the original facility amount of all open accounts.', 'Original_Balance_Equivalent_IDR'],
           ['Number of debtors', 'Count of unique customer numbers. Open accounts = count of rows.', 'Customer_CIF'],
-          ['NPL gross', 'Outstanding of accounts flagged NPL, divided by total outstanding.', 'NPL Flag = Y'],
+          ['NPL gross', 'Outstanding of accounts flagged NPL, divided by total outstanding.', 'NPL FLAG = 1'],
           ['DPD 30+', 'Outstanding of accounts more than 30 days past due, divided by total outstanding.', 'Days_Past_Due > 30'],
           ['OS in arrears (DPD 1+)', 'Outstanding of accounts at least 1 day past due; % = that amount ÷ total outstanding.', 'Days_Past_Due ≥ 1'],
           ['Booking YTD and YoY', 'Plafond of accounts opened from 1 Jan to the position date, closed accounts included. YoY compares it with 1 Jan to the same date one year earlier: (this year − last year) ÷ last year.', 'Open_Date, Plafon'],
@@ -279,9 +272,9 @@ function mortgageMethod(v: KprView, scope: string): Method {
         rows: [
           ['Collectibility distribution', 'Outstanding in each collectibility grade (Kol 1 to 5) ÷ total outstanding.', 'Kolektibilitas'],
           ['New bookings last 12 months', 'Plafond of accounts opened in each of the last 12 full months, closed accounts included. The last bar is the latest full month.', 'Open_Date, Plafon'],
-          [`${unit} watchlist`, `${unitRule} NPL, DPD 30+ and Kol 2 are calculated as above, but within the ${unit.toLowerCase()}. Accounts = count of open accounts.`, 'Area, Branch_Name, Branch (Syariah/Konvensional)'],
+          [`${unit} watchlist`, `${unitRule} NPL, DPD 30+ and Kol 2 are calculated as above, but within the ${unit.toLowerCase()}. Accounts = count of open accounts.`, 'Region, Branch_Name'],
           ...(v.worstLabel !== unit
-            ? [[`${v.worstLabel} with highest NPL`, `Inside each ${unit.toLowerCase()}, the ${v.worstLabel.toLowerCase()} with the highest NPL % (NPL outstanding ÷ outstanding of that ${v.worstLabel.toLowerCase()}).`, v.worstLabel === 'Area' ? 'Area' : 'Branch_Name']]
+            ? [[`${v.worstLabel} with highest NPL`, `Inside each ${unit.toLowerCase()}, the ${v.worstLabel.toLowerCase()} with the highest NPL % (NPL outstanding ÷ outstanding of that ${v.worstLabel.toLowerCase()}).`, v.worstLabel === 'Product' ? 'Product_Description' : 'Branch_Name']]
             : []),
           ['Product', 'Outstanding, share of total outstanding and NPL % per product. Interest rate = average rate weighted by outstanding.', 'Product_Description, Interest Rate'],
           ['Channel', 'Share of total outstanding and NPL % per referral channel.', 'Referal'],
@@ -294,7 +287,7 @@ function mortgageMethod(v: KprView, scope: string): Method {
           ['Re-default', 'Restructured accounts now at least 1 day past due, divided by all restructured accounts (count of accounts, not outstanding).', 'Status = Restructured, Days_Past_Due'],
           ['Early arrears, new bookings', 'Accounts opened this year (YTD) that are now at least 1 day past due, divided by all YTD bookings (count of accounts).', 'Open_Date, Days_Past_Due'],
           ['Price exception', 'YTD bookings whose interest rate is below the rate from the pricing grid, divided by all YTD bookings (count of accounts).', 'Interest Rate, Interest Rate from Pricing'],
-          ['Property', 'Share of outstanding and NPL % for primary and secondary property. LTV = average LTV weighted by outstanding.', 'Primary/Secondary, LTV'],
+          ['Property', 'Share of outstanding and NPL % for primary and secondary property. LTV = average LTV weighted by outstanding.', 'Primary_Secondary, LTV'],
         ],
       },
     ],
@@ -305,14 +298,14 @@ function mortgageMethod(v: KprView, scope: string): Method {
       'Money: Rp B = billion, Rp T = trillion (1 T = 1,000 B), rounded to one or two decimals. Percentages are rounded, so parts may not add up to exactly 100%.',
       'These thresholds are set for this dashboard mock-up. They are not bank policy and should be confirmed before the bulletin is used.',
     ],
-    footerLines: [`Source: ${kprData.source}`, 'Dummy data, summary figures only'],
+    footerLines: [`Source: ${kprData.source}`, 'Summary figures only'],
   };
 }
 
 /* ================= Mortgage bulletin ================= */
 
-export function MortgageBulletin({ kprRegion, onClose }: { kprRegion: string; onClose: () => void }) {
-  const v = KPR_VIEWS[kprRegion] ?? KPR_VIEWS['All regions'];
+export function MortgageBulletin({ kprData, kprRegion, onClose }: { kprData: KprData; kprRegion: string; onClose: () => void }) {
+  const v = kprData.views[kprRegion] ?? kprData.views['All regions'];
   const a = v.audit;
   const c = v.collection;
   const s = a.summary;
@@ -323,6 +316,7 @@ export function MortgageBulletin({ kprRegion, onClose }: { kprRegion: string; on
   const top = units[0];
   const channels = [...a.channels].sort((x, y) => y.npl - x.npl);
   const aboveAvg = units.filter((u) => u.npl >= s.npl * 1.15);
+  const [p1, p2] = a.property;
 
   const findings: Finding[] = [
     {
@@ -339,26 +333,23 @@ export function MortgageBulletin({ kprRegion, onClose }: { kprRegion: string; on
     },
     {
       alert: a.sales.earlyArrears >= 5,
-      text: `Early arrears on new bookings: ${pct(a.sales.earlyArrears)} of YTD bookings are already DPD 1+. Price exception: ${pct(a.sales.exception)} of YTD bookings priced under the grid.`,
+      text: `Early arrears on new bookings: ${pct(a.sales.earlyArrears)} of YTD bookings are already DPD 1+. Price exception: ${a.sales.exception == null ? 'not in data (no pricing grid)' : `${pct(a.sales.exception)} of YTD bookings priced under the grid`}.`,
     },
-    (() => {
-      const [p1, p2] = a.property;
-      return {
-        alert: p2 && p2.npl >= p1.npl * 1.15,
-        text: `Property: ${p1.name} ${pct(p1.share, 0)} of outstanding (NPL ${pct(p1.npl, 2)}, LTV ${pct(p1.ltv, 0)}), ${p2.name} ${pct(p2.share, 0)} (NPL ${pct(p2.npl, 2)}, LTV ${pct(p2.ltv, 0)}).`,
-      };
-    })(),
+    {
+      alert: Boolean(p1 && p2 && p2.npl >= p1.npl * 1.15),
+      text: `Property: ${a.property.map((p) => `${p.name} ${pct(p.share, 0)} of outstanding (NPL ${pct(p.npl, 2)}, LTV ${p.ltv == null ? 'not in data' : pct(p.ltv, 0)})`).join(', ')}.`,
+    },
   ];
 
   return (
-    <BulletinPreview fileName={`Mortgage bulletin - ${scope} - ${kprData.asOf}`} onClose={onClose} method={<MethodPage {...mortgageMethod(v, scope)} />}>
+    <BulletinPreview fileName={`Mortgage bulletin - ${scope} - ${kprData.asOf}`} onClose={onClose} method={<MethodPage {...mortgageMethod(kprData, v, scope)} />}>
       <Masthead title="Mortgage Bulletin" scope={`KPR audit and collection summary • ${scope}`} position={kprData.asOf} />
 
       <Kpis
         items={[
           { label: 'Outstanding', value: rp(s.osB), note: `Plafond ${rp(s.plafonB)}` },
           { label: 'Number of debtors', value: num(s.debtors), note: `${num(s.accounts)} open accounts` },
-          { label: 'NPL gross', value: pct(s.npl, 2), note: 'Kol 3-5, % of outstanding', alert: true },
+          { label: 'NPL gross', value: pct(s.npl, 2), note: 'NPL FLAG = 1, % of outstanding', alert: true },
           { label: 'DPD 30+', value: pct(c.summary.dpd30), note: '% of outstanding', alert: true },
           { label: 'OS in arrears (DPD 1+)', value: rp(c.summary.arrearsB), note: `${pct(c.summary.arrearsShare)} of portfolio` },
           { label: 'Booking YTD', value: rp(a.sales.ytdB), note: `${a.sales.ytdYoy == null ? 'New' : signed(a.sales.ytdYoy)} YoY` },
@@ -393,7 +384,7 @@ export function MortgageBulletin({ kprRegion, onClose }: { kprRegion: string; on
             { key: 'npl', label: 'NPL', format: (x) => pct(x, 2), flag: (x) => (x >= s.npl * 1.15 ? 'bad' : x <= s.npl * 0.9 ? 'good' : null) },
             { key: 'dpd30', label: 'DPD 30+', format: (x) => pct(x) },
             { key: 'kol2', label: 'Kol 2', format: (x) => pct(x) },
-            // Only when the drill-down level differs from the row level (e.g. Region -> Area)
+            // Only when the drill-down level differs from the row level (e.g. Region -> Branch)
             ...(v.worstLabel !== unit
               ? [{ key: 'worstName', label: `${v.worstLabel} with highest NPL`, align: 'left' as const, format: (x: string, r: { worstValue: number }) => `${x} (${pct(r.worstValue, 2)})` }]
               : []),
@@ -426,7 +417,7 @@ export function MortgageBulletin({ kprRegion, onClose }: { kprRegion: string; on
         </Block>
       </div>
 
-<Footer lines={[`Source: ${kprData.source}`, 'Open accounts only (active + restructured)', 'Dummy data, summary figures only']} />
+<Footer lines={[`Source: ${kprData.source}`, 'Open accounts only (active + restructured)', 'Summary figures only']} />
     </BulletinPreview>
   );
 }
@@ -447,7 +438,7 @@ function rmMethod(scope: string): Method {
     title: 'One RM Analytics Bulletin',
     scope,
     position: ONERM.systemDate,
-    intro: `Every figure is calculated from ${ONERM.source} (sheet "${ONERM.sheet}", ${num(ONERM.rows)} rows) by backend/scripts/build_onerm_data.py. Nothing is typed in. Where the dataset has no figure, the bulletin says "Not in data".`,
+    intro: `Every figure is calculated from ${ONERM.source} (${num(ONERM.rows)} rows) by backend/scripts/build_onerm_data.py. Nothing is typed in. Where the dataset has no figure, the bulletin says "Not in data".`,
     groups: [
       {
         heading: 'Headline numbers',
@@ -475,7 +466,6 @@ function rmMethod(scope: string): Method {
     notes: [
       'Key findings are fixed sentences filled with the Summary tab figures. Red marker: NPL, Kol 2, flagged accounts, ERs without result or unverified ERs above 0.',
       'Money: Rp B = billion, Rp T = trillion (1 T = 1,000 B), rounded.',
-      'DUMMY DATA: the source file is a prototype dataset. In the secure system the same script reads the SQL tables.',
     ],
     footerLines: [`Source: ${ONERM.source}`, 'Summary figures only'],
   };
@@ -644,7 +634,7 @@ export function ErReport({ summary, rows, flagged, scope, product, period, onClo
         ) : <p>No account has a potential issue in this scope.</p>}
       </Block>
       <p className="bl-flow-foot">
-        Source: {ER_SOURCE.source} (dummy data) • Actual Issue and Status entered in this browser • Region grouping: the source's Region column
+        Source: {ER_SOURCE.source} • Actual Issue and Status entered in this browser • Region grouping: the source's Region column
       </p>
     </BulletinPreview>
   );

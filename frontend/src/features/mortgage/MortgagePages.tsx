@@ -2,13 +2,14 @@
 import { useState } from 'react';
 import type { Go, ScreenId, ScreenProps } from '../../types/navigation';
 import type { Heat } from '../../lib/format';
-import { Page, KpiRow, ApiNotice, COLORS } from '../../components/ui';
+import { Page, KpiRow, ApiNotice } from '../../components/ui';
 import {
-  Section, SubPanel, SampleTag, PageTabs, RegionSelect, StackedBar, VBars, TrackBars, DataTable, RollMatrix,
+  Section, SubPanel, SampleTag, NotInData, PageTabs, RegionSelect, StackedBar, VBars, TrackBars, DataTable, RollMatrix,
 } from '../../components/charts';
 import { rp, pct, num, heatVsAvg } from '../../lib/format';
 import { useApiData } from '../../lib/api';
-import { kprSample, plSample } from './data/sampleData';
+import { plSample } from './data/sampleData';
+import type { KprData } from './types';
 import { ExportButton, MortgageBulletin } from '../bulletin/Bulletin';
 
 // Values in reference units: 'OS (Rp T)' columns show trillions, 'Rp B' shows billions
@@ -28,8 +29,7 @@ export const KPR_TABS: { screen: ScreenId; label: string }[] = [
   { screen: 'mortgage', label: 'Performance (slide view)' },
 ];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function KprHeader({ go, active, kprData, kprRegion, setKprRegion }: Pick<ScreenProps, 'go' | 'kprRegion' | 'setKprRegion'> & { active: ScreenId; kprData: any }) {
+function KprHeader({ go, active, kprData, kprRegion, setKprRegion }: Pick<ScreenProps, 'go' | 'kprRegion' | 'setKprRegion'> & { active: ScreenId; kprData: KprData }) {
   const [bulletin, setBulletin] = useState(false);
   return (
     <>
@@ -44,7 +44,7 @@ function KprHeader({ go, active, kprData, kprRegion, setKprRegion }: Pick<Screen
         />
         <ExportButton onClick={() => setBulletin(true)} />
       </div>
-      {bulletin && <MortgageBulletin kprRegion={kprRegion} onClose={() => setBulletin(false)} />}
+      {bulletin && <MortgageBulletin kprData={kprData} kprRegion={kprRegion} onClose={() => setBulletin(false)} />}
     </>
   );
 }
@@ -123,10 +123,8 @@ export function KprAudit({ go, kprRegion, setKprRegion }: ScreenProps) {
           </SubPanel>
           <SubPanel
             title="Migration matrix (roll rate) this month, % accounts"
-            sample
-            footnote="Red cell: roll rate exceeds the risk appetite threshold."
           >
-            <RollMatrix cols={kprSample.rollMatrix.cols} rows={kprSample.rollMatrix.rows} />
+            <NotInData needs="month-by-month snapshots of each account" />
           </SubPanel>
         </div>
       </Section>
@@ -255,7 +253,6 @@ export function KprCollection({ go, kprRegion, setKprRegion }: ScreenProps) {
 
   const c = v.collection;
   const s = c.summary;
-  const k = kprSample.collectionKpis;
   const unitLabel = v.unitLabel;
   const arrearsBuckets = c.buckets.filter((b: any) => b.name !== 'Current');
 
@@ -275,13 +272,13 @@ export function KprCollection({ go, kprRegion, setKprRegion }: ScreenProps) {
             { label: 'OS in arrears (DPD 1+)', value: rp(s.arrearsB), note: `${pct(s.arrearsShare)} of portfolio`, color: 'red' },
             { label: 'Accounts in arrears', value: num(s.arrearsAccounts), note: 'DPD 1 or more', color: 'orange' },
             { label: 'DPD 30+', value: pct(s.dpd30), note: '% of outstanding', color: 'orange' },
-            { label: 'NPL gross', value: pct(s.npl, 2), note: 'Kol 3-5, % of outstanding', color: 'red' },
-            { label: 'Cure rate (this month)', value: pct(k.cureRate, 0), note: `Sample data • target ${k.cureTarget}%`, color: 'navy' },
-            { label: 'PTP kept rate', value: pct(k.ptpKept, 0), note: `Sample data • target ${k.ptpTarget}%`, color: 'navy' },
+            { label: 'NPL gross', value: pct(s.npl, 2), note: v.meta?.nplRule || 'NPL FLAG = 1, % of outstanding', color: 'red' },
+            { label: 'Cure rate (this month)', value: 'Not in data', note: 'Needs monthly snapshots', color: 'navy' },
+            { label: 'PTP kept rate', value: 'Not in data', note: 'Needs collection records', color: 'navy' },
           ]}
         />
-        <SubPanel title="DPD 30+ last 12 months (%)" sample>
-          <VBars items={kprSample.dpd30Trend} format={(x) => x.toFixed(1)} color="#f0c08a" lastColor={COLORS.red} />
+        <SubPanel title="DPD 30+ last 12 months (%)">
+          <NotInData needs="month-by-month snapshots of each account" />
         </SubPanel>
       </Section>
 
@@ -301,19 +298,8 @@ export function KprCollection({ go, kprRegion, setKprRegion }: ScreenProps) {
           </SubPanel>
           <SubPanel
             title="Roll rate and cure rate per bucket (this month, % accounts)"
-            sample
-            footnote="Cure = back to current. Red cell: exceeds target. Roll 31-60 and 61-90 worsened 3 months in a row."
           >
-            <DataTable
-              rows={kprSample.cureByBucket}
-              columns={[
-                { key: 'name', label: 'Bucket', align: 'left', format: (x) => (x === '>90' ? '> 90' : x) },
-                { key: 'cure', label: 'Cure', format: (x) => pct(x), heat: (x) => (x >= 40 ? 'good' : null) },
-                { key: 'stay', label: 'Stay', format: (x) => pct(x) },
-                { key: 'rollUp', label: 'Roll up', format: (x) => pct(x), heat: (x, r) => (r.target != null && x > r.target ? 'bad' : null) },
-                { key: 'target', label: 'Roll target', format: (x) => (x == null ? 'n/a' : `< ${x}%`) },
-              ]}
-            />
+            <NotInData needs="month-by-month snapshots of each account" />
           </SubPanel>
         </div>
       </Section>
@@ -361,25 +347,8 @@ export function KprCollection({ go, kprRegion, setKprRegion }: ScreenProps) {
             ]}
           />
         </Section>
-        <Section n={6} title="Recovery and NPL management" sample>
-          <DataTable
-            rows={kprSample.recovery}
-            columns={[
-              { key: 'name', label: 'Stage', align: 'left' },
-              { key: 'accounts', label: 'Accounts', format: num },
-              { key: 'osB', label: 'OS (Rp B)', format: (x) => num(x) },
-              { key: 'days', label: 'Average days', format: (x) => (x == null ? 'n/a' : x) },
-            ]}
-          />
-          <TrackBars
-            items={[
-              { label: 'Recovery rate', value: kprSample.recoveryRate, color: 'orange' },
-              { label: 'Auction vs market price', value: kprSample.auctionVsMarket, color: 'orange' },
-            ]}
-            max={100}
-            format={(x) => pct(x, 0)}
-          />
-          <p className="sub-footnote">Average auction price relative to market value.</p>
+        <Section n={6} title="Recovery and NPL management">
+          <NotInData needs="auction, AYDA and write-off records" />
         </Section>
       </div>
     </Page>

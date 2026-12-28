@@ -66,7 +66,7 @@ const rmFigures = (area: string): Omit<OneRmRegion, 'issues'> & { issues: number
 function SourceNote() {
   return (
     <p className="onerm-source">
-      Source: <b>{ONERM.source}</b> (sheet "{ONERM.sheet}", {ONERM.rows.toLocaleString('en-US')} rows) •
+      Source: <b>{ONERM.source}</b> ({ONERM.rows.toLocaleString('en-US')} rows) •
       Position {ONERM.systemDate} (System_Date) • Region and city from the Region and City columns
     </p>
   );
@@ -255,7 +255,7 @@ function SelectRegion({ go }: ScreenProps) {
       backLabel="Back to main menu"
       onBack={() => go('menu')}
     >
-      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
+      <ApiNotice loading={loading} error={error ?? data?.detail} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
       <div className="tile-grid">
         {regions.map((r) => (
           <button key={r.name} className="tile" style={{ borderLeftColor: COLORS[r.color] }} onClick={() => go('regional', r.name)}>
@@ -328,7 +328,7 @@ function SelectProduct({ go }: ScreenProps) {
       backLabel="Back to main menu"
       onBack={() => go('menu')}
     >
-      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
+      <ApiNotice loading={loading} error={error ?? data?.detail} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
       <div className="module-grid module-grid-4">
         {products.map((p) => (
           <div key={p.name} className={'module-card product-card' + (p.target ? '' : ' is-disabled')} style={{ borderTopColor: COLORS[p.color] }}>
@@ -391,6 +391,20 @@ function Mortgage({ go, region }: ScreenProps) {
   );
 }
 
+/* Shown instead of the One RM pages while their data files are empty */
+function OneRmNoData({ go }: { go: Go }) {
+  return (
+    <Page title="One RM Analytics" subtitle="No data yet" backLabel="Back to main menu" onBack={() => go('menu')}>
+      <Panel title="Connect SQL Server to see this page">
+        <p>
+          Fill in <code>backend/scripts/db_settings.py</code>, run <code>build_onerm_data.py</code>, then reload.
+          The steps are in <code>docs/SQL_CONNECTION.md</code>.
+        </p>
+      </Panel>
+    </Page>
+  );
+}
+
 const SCREENS: Record<ScreenId, ComponentType<ScreenProps>> = {
   menu: MainMenu,
   ca: ErDashboard,
@@ -417,6 +431,8 @@ export default function App() {
     setScreen(next);
     window.scrollTo(0, 0);
   };
+
+  if (!ONERM.rows && (screen === 'rm' || screen === 'rmRegions')) return <OneRmNoData go={go} />;
 
   const Screen = SCREENS[screen];
   return (

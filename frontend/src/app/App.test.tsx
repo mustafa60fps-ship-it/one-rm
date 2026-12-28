@@ -2,6 +2,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
 
+// Empty as in a fresh clone, whatever build_onerm_data.py has written since
+vi.mock('../features/onerm/data/rmRegionData', () => ({
+  ONERM: { source: '', sheet: '', systemDate: '', rows: 0, activeRows: 0, erWithResults: [], regions: [], notInSource: [] },
+}));
+
 beforeEach(() => {
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   vi.stubGlobal('fetch', vi.fn((url: string) => {
@@ -27,9 +32,21 @@ test('shows the main menu and opens the CA Platform module', async () => {
   expect(await screen.findByText(/ER Dashboard/i)).toBeInTheDocument();
 });
 
-test('opens the One RM Analytics region list (One RM dataset)', () => {
+test('One RM and Mortgage without data say so; the other products stay reachable', async () => {
+  const detail = 'Fill in SERVER, DATABASE, MORTGAGE_VIEW in scripts/db_settings.py first.';
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(url.includes('/overview/')
+    ? { ok: true, json: async () => ({ detail, regions: [], regional: null, mortgage: null, products: [
+      { name: 'Mortgage', icon: 'doc', value: 'No data yet', share: '', growth: '', color: 'red', target: 'kprAudit' },
+      { name: 'Personal Loan', icon: 'doc', value: '', share: '', growth: '', color: 'green', target: 'plAudit' },
+    ] }) }
+    : { ok: false, status: 503, json: async () => ({ detail }) })));
   render(<App />);
   fireEvent.click(screen.getAllByText('Open module')[1]);
-  expect(screen.getByText('Region 1 - Jakarta')).toBeInTheDocument();
-  expect(screen.getByText(/2,182 active accounts/)).toBeInTheDocument();
+  expect(screen.getByText('No data yet')).toBeInTheDocument();
+  fireEvent.click(screen.getByText(/Back to main menu/));
+  fireEvent.click(screen.getAllByText('Open module')[2]);
+  expect(await screen.findByText('No data yet')).toBeInTheDocument();
+  expect(screen.getByText('Personal Loan')).toBeInTheDocument();
+  fireEvent.click(screen.getAllByText(/Open dashboard/)[0]);
+  expect(await screen.findByText(detail)).toBeInTheDocument();
 });

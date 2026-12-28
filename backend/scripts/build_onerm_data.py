@@ -1,14 +1,15 @@
 """
 One RM Analytics: builds EVERY number the One RM pages show, from one dataset only.
 
-  Source data   : data/OneRMAnalyticsDummy8.xlsx (sheet "Data"; ER rules from its "Alert Rules" sheet).
-                  Another file can be given:  py scripts/build_onerm_data.py "data/Other file.xlsx"
-                  City, Region and Branch Type are read from the Data sheet itself; no mapping file is used.
+  Source data   : the SQL Server view ONERM_VIEW in scripts/db_settings.py (columns: sql/onerm_view_template.sql).
+                  An Excel file with the same columns still works:
+                      py scripts/build_onerm_data.py --source excel "data/File.xlsx"
+                  City, Region and Branch Type are read from the source itself; no mapping file is used.
 
   Writes        : frontend/src/features/onerm/data/rmRegionData.ts    region list + dashboard figures
                   frontend/src/features/onerm/data/rmErData.ts        One RM Analytics Testing (ER) results per branch
                   frontend/src/features/onerm/data/rmSampleData.ts    Sample tab account list
-                  frontend/public/er-sheets/ER-xx.xlsx   accounts flagged by each ER (Go to ER Sheet download)
+                  frontend/public/er-sheets/ER-xx.xlsx   accounts flagged by each ER (Excel source only)
 
 Rule for this script: no invented numbers. If the dataset does not have a figure, the output says so
 (null / "not in source") and the dashboard shows "Not in data". Thresholds and sampling rules that are
@@ -17,9 +18,8 @@ choices, not data, are listed in RULES below and shown on screen.
 Usage (npm in the frontend folder, py in the backend folder):
     npm run data:onerm             (or: py scripts/build_onerm_data.py)
 
-SQL Server: fill in scripts/db_settings.py, test with  python scripts/test_db_connection.py,  then set
-DATA_SOURCE = 'database' there (or run once with  --source database). The view must return the same column names
-as the Excel "Data" sheet. The FastAPI app in backend/app/ calls build_payloads() below, so both use the same calculations.
+SQL Server: fill in scripts/db_settings.py and test with  python scripts/test_db_connection.py.
+The FastAPI app in backend/app/ calls build_payloads() below, so both use the same calculations.
 
 Needs: pandas and openpyxl  (py -m pip install --user pandas openpyxl)
 """
@@ -33,16 +33,14 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import db_connection as D  # noqa: E402  (pyodbc itself is only imported when connecting)
+import db_settings as S  # noqa: E402
 from excel_finder import find_excel  # noqa: E402
 
-from paths import DATA_DIR, FEATURES, PUBLIC_DIR  # noqa: E402
+from paths import FEATURES, PUBLIC_DIR  # noqa: E402
 
 SRC = FEATURES / 'onerm' / 'data'
 ER_DIR = PUBLIC_DIR / 'er-sheets'
-SOURCE_FILE = DATA_DIR / 'OneRMAnalyticsDummy8.xlsx'   # the main One RM source (replaces OneRMAnalyticsDummy7.xlsx)
-
-# ---------- data source: 'excel' or 'database', set in scripts/db_settings.py ----------
-import db_settings  # noqa: E402
 
 # Columns the One RM pages read from the dataset
 ONERM_COLUMNS = [
@@ -137,34 +135,18 @@ def rules_from_table(ar):
     return out
 
 
-def cli_args():
-    """(--source excel|database, optional Excel path) from the command line."""
-    args = sys.argv[1:]
-    source = None
-    if '--source' in args:
-        i = args.index('--source')
-        source = args[i + 1] if i + 1 < len(args) else None
-        args = args[:i] + args[i + 2:]
-    return source, (args[0] if args else None)
-
-
 def load_excel(path=None):
-    # The named main file if it is in data/; otherwise a path from the command line, or the file found by its columns
-    arg = path or (str(SOURCE_FILE) if SOURCE_FILE.exists() else None)
-    src, sheet = find_excel(ONERM_COLUMNS, 'One RM Analytics', arg)
+    src, sheet = find_excel(ONERM_COLUMNS, 'One RM Analytics', path)
     df = pd.read_excel(src, sheet_name=sheet, dtype={'Account_No': str, 'Branch_Code': str})
     return df, {'file': src.name, 'sheet': sheet, 'alertRules': load_alert_rules(src)}
 
 
 def load_database():
     """Read the views named in scripts/db_settings.py (Windows login, read-only)."""
-    import db_connection as D  # needs pyodbc; only imported for the database source
-
-    S = db_settings
-    conn = D.connect()
+    conn = D.connect('ONERM_VIEW')
     try:
         print(f'One RM: reading {S.ONERM_VIEW} on {S.SERVER}/{S.DATABASE}')
-        df = D.read_view(conn, S.ONERM_VIEW)
+        df = D.read_accounts(conn, S.ONERM_VIEW, ONERM_COLUMNS, ['Account_No', 'Branch_Code'], NUMERIC_COLUMNS)
         rules = {}
         if S.ALERT_RULES_VIEW:
             ar = D.read_view(conn, S.ALERT_RULES_VIEW)
@@ -172,36 +154,12 @@ def load_database():
             rules = rules_from_table(ar)
     finally:
         conn.close()
-    df = normalize_db_types(df)
     return df, {'file': f'{S.DATABASE}.{S.ONERM_VIEW}', 'sheet': '-', 'alertRules': rules}
-
-
-def normalize_db_types(df):
-    """SQL Server returns DECIMAL/NUMERIC columns as Python Decimal objects; turn them into plain numbers,
-    and keep the ID columns as text (same types as the Excel read)."""
-    from decimal import Decimal
-
-    for c in ('Account_No', 'Branch_Code'):
-        df[c] = df[c].map(lambda v: v if v is None or isinstance(v, str) else
-                          (str(int(v)) if isinstance(v, (int, Decimal)) or float(v).is_integer() else str(v)))
-        df[c] = df[c].astype(str).str.strip()
-    is_text = pd.api.types.is_string_dtype   # works for pandas 2 (object) and pandas 3 (str)
-    for c in df.columns:
-        if df[c].dtype == object and df[c].map(lambda v: isinstance(v, Decimal)).any():
-            df[c] = pd.to_numeric(df[c], errors='coerce')
-        elif df[c].dtype == object or is_text(df[c]):  # char(n) columns come back padded with spaces
-            df[c] = df[c].map(lambda v: v.strip() if isinstance(v, str) else v)
-    for c in NUMERIC_COLUMNS:                         # e.g. Kolektibilitas is char(2) in SQL
-        df[c] = pd.to_numeric(df[c], errors='coerce')
-    return df
 
 
 def load_source(source=None, path=None):
     """source: 'excel' | 'database' | None (= DATA_SOURCE in db_settings.py)."""
-    source = source or db_settings.DATA_SOURCE
-    if source not in ('excel', 'database'):
-        raise SystemExit(f"DATA_SOURCE must be 'excel' or 'database', got {source!r}")
-    return load_database() if source == 'database' else load_excel(path)
+    return load_database() if D.pick_source(source) == 'database' else load_excel(path)
 
 
 def prepare(df):
@@ -368,7 +326,6 @@ def write_er_excel(e, df, meta):
         ('Rows tested (per the source file)', e['rowsTested'] or '-'),
         ('Accounts in this file', f'{len(rows):,}' if e['status'] == 'result' else 'None (no result in the source)'),
         ('Region / City', 'From the Region and City columns of the source.'),
-        ('Important', 'DUMMY DATA for the prototype.'),
     ]:
         rd.append([k, v])
     rd.column_dimensions['A'].width = 22
@@ -404,9 +361,10 @@ def er_payload(df, ers, meta):
 
 
 def write_er_js(df, ers, meta, p):
-    ER_DIR.mkdir(parents=True, exist_ok=True)
-    for e in ers:
-        write_er_excel(e, df, meta)
+    if meta['sheet'] != '-':   # not for SQL: files in public/ can be downloaded by anyone who opens the site
+        ER_DIR.mkdir(parents=True, exist_ok=True)
+        for e in ers:
+            write_er_excel(e, df, meta)
     js = (
         f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]}. Do not edit by hand.\n'
         '// ER_POTENTIAL[branch][ER] = accounts whose ER result column is filled and not PASS;\n'
@@ -516,8 +474,8 @@ def build_payloads(source=None, path=None):
 
 
 def main():
-    source, path = cli_args()
-    p = build_payloads(source, path)
+    source, args = D.cli_args()
+    p = build_payloads(source, args[0] if args else None)
     df, ers, meta, pools = p['df'], p['ers'], p['meta'], p['pools']
     write_region_js(p['regions'], meta)
     write_er_js(df, ers, meta, p['er'])

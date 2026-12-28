@@ -1,10 +1,15 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RmSummary } from './Summary';
 import { ACCOUNTS } from './accounts';
 import { ONERM } from './data/rmRegionData';
 import { render } from '@testing-library/react';
 import { RmBulletin, RM_FINDINGS } from '../bulletin/Bulletin';
+
+// Made-up rows from backend/tests/test_sql_source.py
+vi.mock('./data/rmRegionData', () => import('../../test/onerm.json'));
+vi.mock('./data/rmErData', () => import('../../test/onerm.json'));
+vi.mock('./data/rmSampleData', () => import('../../test/onerm.json'));
 
 const num = (n: number) => n.toLocaleString('en-US');
 const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -31,7 +36,7 @@ test('summary shows one band per tab, with the same figures as those tabs', () =
   });
 
   // ER: per-ER potential issues, and flagged accounts = "Potential issues" in the KPI row
-  expect(html).toContain('title="ER-02 Analisa Kesesuaian Pricing: 390"');
+  expect(html).toContain('title="ER-02 Analisa Kesesuaian Pricing: 1"');
   const flagged = ACCOUNTS.filter((a) => a.ers).length;
   expect(flagged).toBe(ONERM.regions.reduce((s, r) => s + (r.issues || 0), 0));
   expect(text).toContain(`${num(flagged)} Accounts flagged`);

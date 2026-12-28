@@ -26,6 +26,11 @@ export function Section({ n, title, sample, tag, children }: {
   );
 }
 
+// Shown where the source has no figure; nothing is made up.
+export function NotInData({ needs }: { needs: string }) {
+  return <p className="panel-sub">Not in data. Needs {needs}.</p>;
+}
+
 // Marks figures that do not come from the data extract yet.
 export function SampleTag({ text = 'Sample data' }: { text?: string }) {
   return (

@@ -348,7 +348,7 @@ def _build_kpr_view(all_df: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, Any]
 
 
 def build_kpr_dashboard(region: str | None = None) -> dict[str, Any]:
-    """Build payload matching src/kprData.js for KprAudit and KprCollection."""
+    """Payload of KprAudit, KprCollection and the Mortgage bulletin."""
     df, source_mode, source_label = get_mortgage_dataframe()
     as_of = pd.Timestamp(df['system_date'].max())
     regions_list = ['All regions'] + _ordered_regions(df)
@@ -374,7 +374,7 @@ def build_kpr_dashboard(region: str | None = None) -> dict[str, Any]:
 
 
 def build_rm_performance(area: str | None = None, min_accounts: int = 5) -> dict[str, Any]:
-    """Build RM performance payload matching src/rmPerfData.js & src/rmPerformance.js."""
+    """Payload of RmPerformance.tsx."""
     df, source_mode, source_label = get_mortgage_dataframe()
     as_of = pd.Timestamp(df['system_date'].max())
     has_ltv = df['ltv'].notna().any()
@@ -539,9 +539,58 @@ def build_rm_analytics(area: str | None = None) -> dict[str, Any]:
     }
 
 
+def _product_cards(mortgage: dict[str, str]) -> list[dict[str, Any]]:
+    """Product selection cards; mortgage = value / share / growth of the Mortgage card."""
+    return [
+        {
+            'name': 'Mortgage & @Work',
+            'icon': 'doc',
+            **mortgage,
+            'color': 'red',
+            'target': 'kprAudit',
+        },
+        {
+            'name': 'Wealth Credit Line',
+            'icon': 'grid',
+            'value': 'WCL Audit',
+            'share': 'Collateral & LTV monitoring',
+            'growth': 'Excel / DB ready',
+            'color': 'orange',
+            'target': 'wclAudit',
+        },
+        {
+            'name': 'Personal Loan',
+            'icon': 'search',
+            'value': 'Rp 21.4 T',
+            'share': 'Sample benchmark',
+            'growth': 'DB ready',
+            'color': 'green',
+            'target': 'plAudit',
+        },
+        {
+            'name': 'Indirect Auto Business',
+            'icon': 'doc',
+            'value': 'Coming soon',
+            'share': 'Not connected yet',
+            'growth': '',
+            'color': 'navy',
+            'target': None,
+        },
+    ]
+
+
 def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]:
     """Build data for Main Menu, Region Selection, Regional Dashboard, Product Selection, and Mortgage Slide."""
-    df, source_mode, source_label = get_mortgage_dataframe()
+    try:
+        df, source_mode, source_label = get_mortgage_dataframe()
+    except (FileNotFoundError, RuntimeError) as exc:
+        if region:
+            raise
+        # Without Mortgage data the product selection must still lead to the other products
+        return {
+            'asOf': '', 'source': '', 'sourceMode': '', 'detail': str(exc), 'regions': [], 'regional': None, 'mortgage': None,
+            'products': _product_cards({'value': 'No data yet', 'share': '', 'growth': ''}),
+        }
     as_of = pd.Timestamp(df['system_date'].max())
     open_all = df[df['status'] != STATUS_CLOSED]
     total_os = float(open_all['os'].sum())
@@ -585,45 +634,6 @@ def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]
             'value': round(float(g['os'].sum()) / float(branch_avg_os) * 100, 1),
         })
     branches.sort(key=lambda b: -b['value'])
-
-    product_cards = [
-        {
-            'name': 'Mortgage & @Work',
-            'icon': 'doc',
-            'value': f'Rp {_tr(total_os):.2f} T',
-            'share': f'{int(len(open_all)):,} open accounts',
-            'growth': f'NPL {_pct(open_all.loc[open_all["npl"], "os"].sum(), total_os):.2f}%',
-            'color': 'red',
-            'target': 'kprAudit',
-        },
-        {
-            'name': 'Wealth Credit Line',
-            'icon': 'grid',
-            'value': 'WCL Audit',
-            'share': 'Collateral & LTV monitoring',
-            'growth': 'Excel / DB ready',
-            'color': 'orange',
-            'target': 'wclAudit',
-        },
-        {
-            'name': 'Personal Loan',
-            'icon': 'search',
-            'value': 'Rp 21.4 T',
-            'share': 'Sample benchmark',
-            'growth': 'DB ready',
-            'color': 'green',
-            'target': 'plAudit',
-        },
-        {
-            'name': 'Indirect Auto Business',
-            'icon': 'doc',
-            'value': 'Coming soon',
-            'share': 'Not connected yet',
-            'growth': '',
-            'color': 'navy',
-            'target': None,
-        },
-    ]
 
     has_reg_ltv = reg_open['ltv'].notna().any()
     if has_reg_ltv:
@@ -698,7 +708,11 @@ def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]
             'branches': branches[:5],
             'branchTarget': 100,
         },
-        'products': product_cards,
+        'products': _product_cards({
+            'value': f'Rp {_tr(total_os):.2f} T',
+            'share': f'{int(len(open_all)):,} open accounts',
+            'growth': f'NPL {_pct(open_all.loc[open_all["npl"], "os"].sum(), total_os):.2f}%',
+        }),
         'mortgage': mortgage_slide,
     }
 

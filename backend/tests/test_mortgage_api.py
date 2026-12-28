@@ -9,12 +9,6 @@ from sqlalchemy import delete
 from app.core import config
 from app.core.db import SessionLocal, create_tables
 from app.main import app
-from app.mortgage.analytics import (
-    build_consumer_lending_overview,
-    build_kpr_dashboard,
-    build_rm_analytics,
-    build_rm_performance,
-)
 from app.mortgage.loader import _parse_npl_flag, _parse_status_value
 from app.mortgage.models import MortgageCustomer
 
@@ -143,24 +137,3 @@ def test_consumer_lending_overview_and_customer_list(db_client):
 
 def test_unknown_region_is_404(db_client):
     assert db_client.get('/api/v1/wcl/dashboard/?region=Atlantis').status_code == 404
-
-
-@pytest.mark.skipif(not config.MORTGAGE_EXCEL_PATH.exists(), reason='Mortgage Excel not found')
-def test_excel_real_file_smoke_if_present(monkeypatch):
-    monkeypatch.setattr(config, 'DATA_SOURCE', 'excel')
-    kpr = build_kpr_dashboard('All regions')
-    assert kpr['views']['All regions']['audit']['summary']['accounts'] == 9086
-    rm = build_rm_analytics('All areas')
-    assert len(rm['rmRegionList']) == 5
-    perf = build_rm_performance('All areas')
-    assert len(perf['areas']['All areas']) == 18
-    cl = build_consumer_lending_overview()
-    assert len(cl['regions']) == 5
-
-
-@pytest.mark.skipif(not config.MORTGAGE_EXCEL_PATH.exists(), reason='Mortgage Excel not found')
-def test_excel_customer_list(monkeypatch):
-    monkeypatch.setattr(config, 'DATA_SOURCE', 'excel')
-    res = TestClient(app).get('/api/v1/mortgage/customers/?region=Jakarta&page_size=5')
-    assert res.status_code == 200
-    assert len(res.json()['results']) == 5

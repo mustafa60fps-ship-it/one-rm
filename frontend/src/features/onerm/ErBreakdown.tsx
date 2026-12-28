@@ -261,7 +261,6 @@ export function ErBreakdown({ region }: { region: string }) {
       ['Potential issue', 'The ER result column in the source is filled and not PASS. An account flagged by several ERs is on each of those sheets.'],
       ['Source', `${ER_SOURCE.source}; Region and City from its Region and City columns`],
       ['Downloaded', new Date().toLocaleString('en-GB')],
-      ['Important', 'DUMMY DATA for the dashboard mock-up. All records are synthetic.'],
     ];
     downloadXlsx(`ER Testing - ${product} - ${scopeLabel} - ${new Date().toISOString().slice(0, 10)}.xlsx`, [
       summary,

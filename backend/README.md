@@ -2,7 +2,7 @@
 
 Backend REST API berbasis **FastAPI** untuk dashboard **One RM Analytics**, **Consumer Lending (KPR Audit & Collection, WCL, Personal Loan)**, dan **CA Platform (ER Dashboard)**.
 
-Saat ini membaca dataset dummy Excel di `data/`, dan bisa pindah ke **PostgreSQL** kapan saja lewat `.env` + import Excel ke database.
+One RM dan Mortgage membaca **SQL Server** (lihat `docs/SQL_CONNECTION.md`) dan tidak berisi data sampai view-nya terhubung. Mortgage juga bisa membaca Excel atau **PostgreSQL** lewat `DATA_SOURCE` di `.env`.
 
 ## Struktur Direktori
 
@@ -13,19 +13,19 @@ backend/
 │   ├── core/                # config.py (env / .env), db.py (SQLAlchemy engine & session)
 │   ├── mortgage/            # /api/v1/...
 │   │   ├── models.py        # tabel mortgage_customers (SQLAlchemy)
-│   │   ├── loader.py        # baca & normalisasi Excel / database
+│   │   ├── loader.py        # baca & normalisasi SQL Server / Excel / database
 │   │   ├── analytics.py     # agregasi KPI, grafik, tabel per halaman frontend
 │   │   ├── router.py        # endpoint /api/v1/...
 │   │   └── import_excel.py  # import Excel -> database
-│   └── onerm/               # /api/onerm/... (One RM Analytics, Excel atau SQL Server)
+│   └── onerm/               # /api/onerm/... (One RM Analytics, SQL Server atau Excel)
 ├── scripts/                 # build_*_data.py: membuat file data dashboard di frontend/src/features/*/data/
 ├── data/                    # file Excel sumber
-├── sql/                     # schema.sql (DDL mortgage_customers), onerm_view_template.sql
+├── sql/                     # schema.sql (DDL mortgage_customers), onerm_view_template.sql, mortgage_view_template.sql
 ├── tests/                   # pytest
 └── docker-compose.yml       # PostgreSQL + pgAdmin
 ```
 
-## Setup & Menjalankan Server (Mode Excel)
+## Setup & Menjalankan Server
 
 ```bash
 cd backend
@@ -62,9 +62,9 @@ Dokumentasi interaktif (Swagger): http://localhost:8000/docs
    DB_PORT=5432
    DATA_SOURCE=db
    ```
-3. Buat tabel & import Excel:
+3. Buat tabel & import Excel (file tidak disertakan):
    ```bash
-   py -m app.mortgage.import_excel --truncate
+   py -m app.mortgage.import_excel --truncate --path data/file.xlsx
    ```
    (tabel dibuat otomatis bila belum ada; `sql/schema.sql` berisi DDL yang sama untuk DBA)
 4. Semua endpoint `/api/v1/...` otomatis membaca dari PostgreSQL tanpa mengubah frontend.

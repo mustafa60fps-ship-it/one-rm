@@ -1,39 +1,7 @@
 // Illustrative figures copied from the reference designs.
 // They cover things the current data extracts cannot show yet:
-//   - KPR: roll rates, cure / PTP / recovery and history need month-by-month snapshots or collection data
 //   - Personal Loan: no Personal Loan extract is connected yet
 // Every panel that uses these is marked "Sample data" on screen.
-
-export const kprSample = {
-  rollMatrix: {
-    cols: ['Current', 'DPD 1-30', '31-60', '61-90', 'NPL'],
-    rows: [
-      { from: 'Current', values: [96.8, 3.1, 0.1, 0.0, 0.0] },
-      { from: 'DPD 1-30', values: [48.2, 36.5, 15.3, 0.0, 0.0] },
-      { from: '31-60', values: [18.4, 12.0, 29.1, 40.5, 0.0] },
-      { from: '61-90', values: [9.1, 4.3, 6.2, 32.0, 48.4] },
-    ],
-  },
-  collectionKpis: { cureRate: 46, cureTarget: 50, ptpKept: 62, ptpTarget: 70, recoveryMtdB: 142, recoveryPctTarget: 78 },
-  dpd30Trend: [
-    { label: 'Jan', value: 4.6 }, { label: 'Feb', value: 4.7 }, { label: 'Mar', value: 4.8 }, { label: 'Apr', value: 4.8 },
-    { label: 'May', value: 4.9 }, { label: 'Jun', value: 5.0 }, { label: 'Jul', value: 5.0 }, { label: 'Aug', value: 5.1 },
-    { label: 'Sep', value: 5.2 }, { label: 'Oct', value: 5.3 }, { label: 'Nov', value: 5.4 }, { label: 'Dec', value: 5.6 },
-  ],
-  cureByBucket: [
-    { name: '1-30', cure: 48.2, stay: 36.5, rollUp: 15.3, target: 12 },
-    { name: '31-60', cure: 18.4, stay: 12.0, rollUp: 69.6, target: 55 },
-    { name: '61-90', cure: 9.1, stay: 6.2, rollUp: 84.7, target: 70 },
-    { name: '>90', cure: 2.1, stay: 91.0, rollUp: 6.9, target: null },
-  ],
-  recovery: [
-    { name: 'Auction process', accounts: 285, osB: 198, days: 210 },
-    { name: 'AYDA', accounts: 64, osB: 82, days: 380 },
-    { name: 'Write-off (YTD)', accounts: 172, osB: 118, days: null },
-  ],
-  recoveryRate: 63,
-  auctionVsMarket: 72,
-};
 
 export const plSample = {
   summary: [

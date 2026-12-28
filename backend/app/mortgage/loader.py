@@ -1,8 +1,9 @@
-"""Loads and normalizes the Mortgage dataset from Excel or the database (PostgreSQL/SQLite via SQLAlchemy)."""
+"""Loads and normalizes the Mortgage dataset from SQL Server, Excel or the mortgage_customers table (SQLAlchemy)."""
 from __future__ import annotations
 
 import datetime as dt
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,21 @@ from app.mortgage.models import (
     DF_COLUMNS, STATUS_ACTIVE, STATUS_CLOSED, STATUS_LABELS, STATUS_RESTRUCTURED, MortgageCustomer,
 )
 
+import db_connection  # noqa: E402  (scripts/ is put on sys.path by config; pyodbc is only imported when connecting)
+import db_settings  # noqa: E402
+
 EXCEL_SHEET_NAME = 'Dummy_Customers'
+# Columns the SQL Server view must have (sql/mortgage_view_template.sql); the Excel sheet has the same names.
+# Optional extras: LTV, Interest Rate from Pricing, Interest Rate Flag.
+RAW_COLUMNS = [
+    'Account_No', 'Customer_CIF', 'Customer_Name', 'Facility_ID', 'Branch_Code', 'Branch_Name', 'Region',
+    'Primary_Secondary', 'Sales RCS', 'Sales Branch RCS', 'Parking Branch RCS', 'Referal',
+    'Developer/Property Agent Name', 'Developer Category', 'Periode Audit/ As of', 'Updated DPD', 'Product_ID',
+    'Product_Description', 'SBU_Code', 'SBU_Name', 'Kolektibilitas', 'Days_Past_Due',
+    'Original_Balance_Equivalent_IDR', 'Balance_Equivalent_IDR', 'RELEASE_AMOUNT', 'Open_Date', 'Maturity_Date',
+    'Paid_Off_Date', 'System_Date', 'Status', 'NPL FLAG', 'CBP Flag', 'Interest Rate', 'Facility_Purpose',
+    'Current_Application_Status',
+]
 REGIONS_ORDER = [
     'Jakarta',
     'Indonesia Timur & Kalimantan',
@@ -26,6 +41,7 @@ REGIONS_ORDER = [
 
 _CACHE_LOCK = threading.Lock()
 _EXCEL_CACHE: dict[str, Any] = {'key': None, 'df': None}
+_SQL_CACHE: dict[str, Any] = {'at': 0.0, 'df': None}
 
 
 def _parse_excel_date_series(series: pd.Series) -> pd.Series:
@@ -118,7 +134,33 @@ def load_mortgage_df_from_excel(excel_path: Path | None = None) -> pd.DataFrame:
 
     raw = pd.read_excel(path, sheet_name=EXCEL_SHEET_NAME, dtype={'Account_No': str})
     raw.columns = [str(c).strip() for c in raw.columns]
+    df = _normalize_raw(raw)
+    with _CACHE_LOCK:
+        _EXCEL_CACHE['key'] = cache_key
+        _EXCEL_CACHE['df'] = df
 
+    return df.copy()
+
+
+def load_mortgage_df_from_sqlserver() -> pd.DataFrame:
+    """Read the view MORTGAGE_VIEW in scripts/db_settings.py (Windows login, read-only), kept for ONERM_CACHE_SECONDS."""
+    with _CACHE_LOCK:
+        if _SQL_CACHE['df'] is None or time.time() - _SQL_CACHE['at'] > config.ONERM_CACHE_SECONDS:
+            try:
+                conn = db_connection.connect('MORTGAGE_VIEW')
+                try:
+                    raw = db_connection.read_accounts(conn, db_settings.MORTGAGE_VIEW, RAW_COLUMNS, ['Account_No'], [])
+                finally:
+                    conn.close()
+                _SQL_CACHE['df'] = _normalize_raw(raw)
+            except (Exception, SystemExit) as e:  # noqa: BLE001  SystemExit = the messages of db_connection
+                raise RuntimeError(f'Could not read the Mortgage data from SQL Server: {e}') from e
+            _SQL_CACHE['at'] = time.time()
+        return _SQL_CACHE['df'].copy()
+
+
+def _normalize_raw(raw: pd.DataFrame) -> pd.DataFrame:
+    """Source column names (Excel sheet / SQL Server view) -> the dataframe the analytics use."""
     df = pd.DataFrame({
         'account_no': raw['Account_No'].astype(str).str.strip(),
         'customer_cif': pd.to_numeric(raw['Customer_CIF'], errors='coerce').astype('int64'),
@@ -168,12 +210,7 @@ def load_mortgage_df_from_excel(excel_path: Path | None = None) -> pd.DataFrame:
         ),
     })
 
-    df = _enrich_dataframe(df)
-    with _CACHE_LOCK:
-        _EXCEL_CACHE['key'] = cache_key
-        _EXCEL_CACHE['df'] = df
-
-    return df.copy()
+    return _enrich_dataframe(df)
 
 
 def load_mortgage_df_from_db() -> pd.DataFrame:
@@ -200,6 +237,9 @@ def db_row_count() -> int | None:
 def get_mortgage_dataframe() -> tuple[pd.DataFrame, str, str]:
     """Return (dataframe, source_mode, source_label) based on config.DATA_SOURCE."""
     mode = config.DATA_SOURCE
+    if mode == 'sqlserver':
+        return load_mortgage_df_from_sqlserver(), 'sqlserver', f'{db_settings.DATABASE}.{db_settings.MORTGAGE_VIEW}'
+
     if mode == 'db':
         df = load_mortgage_df_from_db()
         if df.empty:
