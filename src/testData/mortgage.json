@@ -1,0 +1,919 @@
+{
+ "asOf": "10 Dec 2026",
+ "source": "TestDB.dbo.vw_Mortgage",
+ "rows": 4,
+ "regions": [
+  "All regions",
+  "Jakarta",
+  "Syariah"
+ ],
+ "views": {
+  "All regions": {
+   "audit": {
+    "summary": {
+     "osB": 4.0,
+     "debtors": 3,
+     "accounts": 3,
+     "npl": 25.0,
+     "rate": 7.5,
+     "ltv": 70.0,
+     "plafonB": 6.5
+    },
+    "kol": [
+     {
+      "label": "Kol 1",
+      "value": 25.0
+     },
+     {
+      "label": "Kol 2",
+      "value": 50.0
+     },
+     {
+      "label": "Kol 3",
+      "value": 25.0
+     },
+     {
+      "label": "Kol 4",
+      "value": 0.0
+     },
+     {
+      "label": "Kol 5",
+      "value": 0.0
+     }
+    ],
+    "vintage": [
+     {
+      "label": "Vintage 2022",
+      "value": 100.0,
+      "accounts": 1
+     },
+     {
+      "label": "Vintage 2025",
+      "value": 0.0,
+      "accounts": 1
+     },
+     {
+      "label": "Vintage 2026",
+      "value": 0.0,
+      "accounts": 1
+     }
+    ],
+    "products": [
+     {
+      "name": "KPR Test",
+      "osB": 4.0,
+      "share": 100.0,
+      "npl": 25.0,
+      "rate": 7.5,
+      "tenor": 15.0
+     }
+    ],
+    "units": [
+     {
+      "name": "Jakarta",
+      "osB": 2.0,
+      "accounts": 2,
+      "npl": 50.0,
+      "dpd1": 50.0,
+      "dpd30": 50.0,
+      "kol2": 0.0,
+      "arrearsAccounts": 1,
+      "worstName": "Jakarta",
+      "worstValue": 50.0
+     },
+     {
+      "name": "Syariah",
+      "osB": 2.0,
+      "accounts": 1,
+      "npl": 0.0,
+      "dpd1": 100.0,
+      "dpd30": 100.0,
+      "kol2": 100.0,
+      "arrearsAccounts": 1,
+      "worstName": "Medan",
+      "worstValue": 0.0
+     }
+    ],
+    "property": [
+     {
+      "name": "Primary",
+      "share": 100.0,
+      "npl": 25.0,
+      "ltv": 70.0,
+      "rate": 7.5
+     }
+    ],
+    "channels": [
+     {
+      "name": "Branch",
+      "share": 100.0,
+      "npl": 25.0
+     }
+    ],
+    "sales": {
+     "ytdB": 2.0,
+     "ytdAccounts": 1,
+     "ytdLastYearB": 3.0,
+     "ytdYoy": -33.33,
+     "ytdLabel": "10 Dec 2026",
+     "ytdLastYearLabel": "10 Dec 2025",
+     "lastMonthYoy": null,
+     "lastMonthLabel": "Nov 2026",
+     "lastMonthB": 0.0,
+     "momPct": 0.0,
+     "earlyArrears": 0.0,
+     "earlyPayoff": 25.0,
+     "exception": 0.0,
+     "monthly": [
+      {
+       "label": "Dec",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jan",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Feb",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Mar",
+       "valueB": 2.0,
+       "lastYearB": 3.0
+      },
+      {
+       "label": "Apr",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "May",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jun",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jul",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Aug",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Sep",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Oct",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Nov",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      }
+     ],
+     "byUnit": [
+      {
+       "name": "Jakarta",
+       "bookingB": 2.0,
+       "accounts": 1,
+       "arrears": 0.0,
+       "lastYearB": 0.0,
+       "yoy": null
+      }
+     ],
+     "topRms": [
+      {
+       "name": "RCS-1",
+       "bookingB": 2.0,
+       "accounts": 1,
+       "arrears": 0.0,
+       "exception": 0.0,
+       "lastYearB": 0.0,
+       "yoy": null
+      }
+     ]
+    }
+   },
+   "collection": {
+    "summary": {
+     "arrearsB": 3.0,
+     "arrearsShare": 75.0,
+     "arrearsAccounts": 2,
+     "dpd30": 75.0,
+     "npl": 25.0
+    },
+    "buckets": [
+     {
+      "name": "Current",
+      "accounts": 1,
+      "osB": 1.0,
+      "share": 25.0,
+      "handling": ""
+     },
+     {
+      "name": "1-30",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": "Soft call, SMS"
+     },
+     {
+      "name": "31-60",
+      "accounts": 1,
+      "osB": 2.0,
+      "share": 50.0,
+      "handling": "Telecollection, visit"
+     },
+     {
+      "name": "61-90",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": "Visit, restructuring"
+     },
+     {
+      "name": ">90",
+      "accounts": 1,
+      "osB": 1.0,
+      "share": 25.0,
+      "handling": "Remedial, execution"
+     }
+    ],
+    "units": [
+     {
+      "name": "Syariah",
+      "osB": 2.0,
+      "accounts": 1,
+      "npl": 0.0,
+      "dpd1": 100.0,
+      "dpd30": 100.0,
+      "kol2": 100.0,
+      "arrearsAccounts": 1,
+      "worstName": "Medan",
+      "worstValue": 100.0
+     },
+     {
+      "name": "Jakarta",
+      "osB": 2.0,
+      "accounts": 2,
+      "npl": 50.0,
+      "dpd1": 50.0,
+      "dpd30": 50.0,
+      "kol2": 0.0,
+      "arrearsAccounts": 1,
+      "worstName": "Jakarta",
+      "worstValue": 50.0
+     }
+    ],
+    "segments": [
+     {
+      "label": "Primary",
+      "value": 75.0,
+      "accounts": 3
+     },
+     {
+      "label": "Secondary",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Fixed",
+      "value": 75.0,
+      "accounts": 3
+     },
+     {
+      "label": "Fixed then Floating",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Floating",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Channel: Branch",
+      "value": 75.0,
+      "accounts": 3
+     },
+     {
+      "label": "Channel: Branch",
+      "value": 75.0,
+      "accounts": 3
+     },
+     {
+      "label": "Vintage 2022",
+      "value": 100.0,
+      "accounts": 1
+     }
+    ],
+    "restructuring": {
+     "osB": 1.0,
+     "share": 25.0,
+     "accounts": 1,
+     "redefault": 100.0,
+     "byProduct": [
+      {
+       "name": "KPR Test",
+       "accounts": 1,
+       "performing": 0.0,
+       "redefault": 100.0
+      }
+     ]
+    }
+   },
+   "unitLabel": "Region",
+   "worstLabel": "Area"
+  },
+  "Jakarta": {
+   "audit": {
+    "summary": {
+     "osB": 2.0,
+     "debtors": 2,
+     "accounts": 2,
+     "npl": 50.0,
+     "rate": 7.0,
+     "ltv": 70.0,
+     "plafonB": 3.5
+    },
+    "kol": [
+     {
+      "label": "Kol 1",
+      "value": 50.0
+     },
+     {
+      "label": "Kol 2",
+      "value": 0.0
+     },
+     {
+      "label": "Kol 3",
+      "value": 50.0
+     },
+     {
+      "label": "Kol 4",
+      "value": 0.0
+     },
+     {
+      "label": "Kol 5",
+      "value": 0.0
+     }
+    ],
+    "vintage": [
+     {
+      "label": "Vintage 2022",
+      "value": 100.0,
+      "accounts": 1
+     },
+     {
+      "label": "Vintage 2026",
+      "value": 0.0,
+      "accounts": 1
+     }
+    ],
+    "products": [
+     {
+      "name": "KPR Test",
+      "osB": 2.0,
+      "share": 100.0,
+      "npl": 50.0,
+      "rate": 7.0,
+      "tenor": 15.0
+     }
+    ],
+    "units": [
+     {
+      "name": "Jakarta",
+      "osB": 2.0,
+      "accounts": 2,
+      "npl": 50.0,
+      "dpd1": 50.0,
+      "dpd30": 50.0,
+      "kol2": 0.0,
+      "arrearsAccounts": 1,
+      "worstName": "Branch 2",
+      "worstValue": 100.0
+     }
+    ],
+    "property": [
+     {
+      "name": "Primary",
+      "share": 100.0,
+      "npl": 50.0,
+      "ltv": 70.0,
+      "rate": 7.0
+     }
+    ],
+    "channels": [
+     {
+      "name": "Branch",
+      "share": 100.0,
+      "npl": 50.0
+     }
+    ],
+    "sales": {
+     "ytdB": 2.0,
+     "ytdAccounts": 1,
+     "ytdLastYearB": 0.0,
+     "ytdYoy": null,
+     "ytdLabel": "10 Dec 2026",
+     "ytdLastYearLabel": "10 Dec 2025",
+     "lastMonthYoy": null,
+     "lastMonthLabel": "Nov 2026",
+     "lastMonthB": 0.0,
+     "momPct": 0.0,
+     "earlyArrears": 0.0,
+     "earlyPayoff": 0.0,
+     "exception": 0.0,
+     "monthly": [
+      {
+       "label": "Dec",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jan",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Feb",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Mar",
+       "valueB": 2.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Apr",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "May",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jun",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jul",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Aug",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Sep",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Oct",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Nov",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      }
+     ],
+     "byUnit": [
+      {
+       "name": "Jakarta",
+       "bookingB": 2.0,
+       "accounts": 1,
+       "arrears": 0.0,
+       "lastYearB": 0.0,
+       "yoy": null
+      }
+     ],
+     "topRms": [
+      {
+       "name": "RCS-1",
+       "bookingB": 2.0,
+       "accounts": 1,
+       "arrears": 0.0,
+       "exception": 0.0,
+       "lastYearB": 0.0,
+       "yoy": null
+      }
+     ]
+    }
+   },
+   "collection": {
+    "summary": {
+     "arrearsB": 1.0,
+     "arrearsShare": 50.0,
+     "arrearsAccounts": 1,
+     "dpd30": 50.0,
+     "npl": 50.0
+    },
+    "buckets": [
+     {
+      "name": "Current",
+      "accounts": 1,
+      "osB": 1.0,
+      "share": 50.0,
+      "handling": ""
+     },
+     {
+      "name": "1-30",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": "Soft call, SMS"
+     },
+     {
+      "name": "31-60",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": "Telecollection, visit"
+     },
+     {
+      "name": "61-90",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": "Visit, restructuring"
+     },
+     {
+      "name": ">90",
+      "accounts": 1,
+      "osB": 1.0,
+      "share": 50.0,
+      "handling": "Remedial, execution"
+     }
+    ],
+    "units": [
+     {
+      "name": "Jakarta",
+      "osB": 2.0,
+      "accounts": 2,
+      "npl": 50.0,
+      "dpd1": 50.0,
+      "dpd30": 50.0,
+      "kol2": 0.0,
+      "arrearsAccounts": 1,
+      "worstName": "Branch 2",
+      "worstValue": 100.0
+     }
+    ],
+    "segments": [
+     {
+      "label": "Primary",
+      "value": 50.0,
+      "accounts": 2
+     },
+     {
+      "label": "Secondary",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Fixed",
+      "value": 50.0,
+      "accounts": 2
+     },
+     {
+      "label": "Fixed then Floating",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Floating",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Channel: Branch",
+      "value": 50.0,
+      "accounts": 2
+     },
+     {
+      "label": "Channel: Branch",
+      "value": 50.0,
+      "accounts": 2
+     },
+     {
+      "label": "Vintage 2022",
+      "value": 100.0,
+      "accounts": 1
+     }
+    ],
+    "restructuring": {
+     "osB": 1.0,
+     "share": 50.0,
+     "accounts": 1,
+     "redefault": 100.0,
+     "byProduct": [
+      {
+       "name": "KPR Test",
+       "accounts": 1,
+       "performing": 0.0,
+       "redefault": 100.0
+      }
+     ]
+    }
+   },
+   "unitLabel": "Area",
+   "worstLabel": "Branch"
+  },
+  "Syariah": {
+   "audit": {
+    "summary": {
+     "osB": 2.0,
+     "debtors": 1,
+     "accounts": 1,
+     "npl": 0.0,
+     "rate": 8.0,
+     "ltv": 70.0,
+     "plafonB": 3.0
+    },
+    "kol": [
+     {
+      "label": "Kol 1",
+      "value": 0.0
+     },
+     {
+      "label": "Kol 2",
+      "value": 100.0
+     },
+     {
+      "label": "Kol 3",
+      "value": 0.0
+     },
+     {
+      "label": "Kol 4",
+      "value": 0.0
+     },
+     {
+      "label": "Kol 5",
+      "value": 0.0
+     }
+    ],
+    "vintage": [
+     {
+      "label": "Vintage 2025",
+      "value": 0.0,
+      "accounts": 1
+     }
+    ],
+    "products": [
+     {
+      "name": "KPR Test",
+      "osB": 2.0,
+      "share": 100.0,
+      "npl": 0.0,
+      "rate": 8.0,
+      "tenor": 15.0
+     }
+    ],
+    "units": [
+     {
+      "name": "Branch 3",
+      "osB": 2.0,
+      "accounts": 1,
+      "npl": 0.0,
+      "dpd1": 100.0,
+      "dpd30": 100.0,
+      "kol2": 100.0,
+      "arrearsAccounts": 1,
+      "worstName": "Branch 3",
+      "worstValue": 0.0
+     }
+    ],
+    "property": [
+     {
+      "name": "Primary",
+      "share": 100.0,
+      "npl": 0.0,
+      "ltv": 70.0,
+      "rate": 8.0
+     }
+    ],
+    "channels": [
+     {
+      "name": "Branch",
+      "share": 100.0,
+      "npl": 0.0
+     }
+    ],
+    "sales": {
+     "ytdB": 0.0,
+     "ytdAccounts": 0,
+     "ytdLastYearB": 3.0,
+     "ytdYoy": -100.0,
+     "ytdLabel": "10 Dec 2026",
+     "ytdLastYearLabel": "10 Dec 2025",
+     "lastMonthYoy": null,
+     "lastMonthLabel": "Nov 2026",
+     "lastMonthB": 0.0,
+     "momPct": 0.0,
+     "earlyArrears": 0.0,
+     "earlyPayoff": 0.0,
+     "exception": 0.0,
+     "monthly": [
+      {
+       "label": "Dec",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jan",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Feb",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Mar",
+       "valueB": 0.0,
+       "lastYearB": 3.0
+      },
+      {
+       "label": "Apr",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "May",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jun",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Jul",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Aug",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Sep",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Oct",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      },
+      {
+       "label": "Nov",
+       "valueB": 0.0,
+       "lastYearB": 0.0
+      }
+     ],
+     "byUnit": [],
+     "topRms": []
+    }
+   },
+   "collection": {
+    "summary": {
+     "arrearsB": 2.0,
+     "arrearsShare": 100.0,
+     "arrearsAccounts": 1,
+     "dpd30": 100.0,
+     "npl": 0.0
+    },
+    "buckets": [
+     {
+      "name": "Current",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": ""
+     },
+     {
+      "name": "1-30",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": "Soft call, SMS"
+     },
+     {
+      "name": "31-60",
+      "accounts": 1,
+      "osB": 2.0,
+      "share": 100.0,
+      "handling": "Telecollection, visit"
+     },
+     {
+      "name": "61-90",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": "Visit, restructuring"
+     },
+     {
+      "name": ">90",
+      "accounts": 0,
+      "osB": 0.0,
+      "share": 0.0,
+      "handling": "Remedial, execution"
+     }
+    ],
+    "units": [
+     {
+      "name": "Branch 3",
+      "osB": 2.0,
+      "accounts": 1,
+      "npl": 0.0,
+      "dpd1": 100.0,
+      "dpd30": 100.0,
+      "kol2": 100.0,
+      "arrearsAccounts": 1,
+      "worstName": "Branch 3",
+      "worstValue": 100.0
+     }
+    ],
+    "segments": [
+     {
+      "label": "Primary",
+      "value": 100.0,
+      "accounts": 1
+     },
+     {
+      "label": "Secondary",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Fixed",
+      "value": 100.0,
+      "accounts": 1
+     },
+     {
+      "label": "Fixed then Floating",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Floating",
+      "value": 0.0,
+      "accounts": 0
+     },
+     {
+      "label": "Channel: Branch",
+      "value": 100.0,
+      "accounts": 1
+     },
+     {
+      "label": "Channel: Branch",
+      "value": 100.0,
+      "accounts": 1
+     },
+     {
+      "label": "Vintage 2025",
+      "value": 100.0,
+      "accounts": 1
+     }
+    ],
+    "restructuring": {
+     "osB": 0.0,
+     "share": 0.0,
+     "accounts": 0,
+     "redefault": 0.0,
+     "byProduct": []
+    }
+   },
+   "unitLabel": "Branch",
+   "worstLabel": "Branch"
+  }
+ }
+}

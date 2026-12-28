@@ -1,9 +1,9 @@
 // One RM Analytics: RM performance (quantity vs quality matrix + peer benchmark).
-// Data: fetched from Django backend /api/v1/rm/performance/.
+// Data: src/rmPerfData.js, built from the mortgage extract by scripts/build_rm_data.py.
 import { useMemo, useState } from 'react';
-import { COLORS, ApiNotice } from './components';
+import { COLORS } from './components';
 import { Section, SubPanel, DataTable, Extremes } from './auditComponents';
-import { useApiData } from './api';
+import rmPerfData from './rmPerfData';
 
 // Quadrants split at the peer median of plafond booked (quantity) and arrears (quality)
 const QUADS = {
@@ -40,8 +40,8 @@ function QuadrantScatter({ rows, xMed, yMed, active, onPick }) {
   const W = 640;
   const H = 360;
   const pad = { l: 52, r: 16, t: 14, b: 42 };
-  const xMax = rows.length ? Math.max(...rows.map((r) => r.plafonB)) * 1.05 || 1 : 1;
-  const yMax = rows.length ? Math.max(...rows.map((r) => r.arrears)) * 1.08 || 1 : 1;
+  const xMax = Math.max(...rows.map((r) => r.plafonB)) * 1.05 || 1;
+  const yMax = Math.max(...rows.map((r) => r.arrears)) * 1.08 || 1;
   const x = (v) => pad.l + (v / xMax) * (W - pad.l - pad.r);
   const y = (v) => pad.t + (1 - v / yMax) * (H - pad.t - pad.b);
   const xm = x(xMed);
@@ -107,19 +107,9 @@ function QuadrantScatter({ rows, xMed, yMed, active, onPick }) {
 export function RmPerformance({ area }) {
   const [quad, setQuad] = useState(null);
   const [sortKey, setSortKey] = useState('flags');
-  const { data: rmPerfData, loading, error, reload } = useApiData('/api/v1/rm/performance/');
 
   const v = useMemo(() => {
-    const raw = rmPerfData?.areas?.[area] || [];
-    if (!raw.length) {
-      return {
-        rows: [],
-        xMed: 0,
-        yMed: 0,
-        stats: Object.fromEntries(METRICS.map((m) => [m.key, { mean: 0, sd: 1 }])),
-        counts: Object.fromEntries(QUAD_ORDER.map((q) => [q, 0])),
-      };
-    }
+    const raw = rmPerfData.areas[area] || [];
     const xMed = median(raw.map((r) => r.plafonB));
     const yMed = median(raw.map((r) => r.arrears));
     const stats = Object.fromEntries(METRICS.map((m) => {
@@ -134,15 +124,7 @@ export function RmPerformance({ area }) {
     });
     const counts = Object.fromEntries(QUAD_ORDER.map((q) => [q, rows.filter((r) => r.quad === q).length]));
     return { rows, xMed, yMed, stats, counts };
-  }, [rmPerfData, area]);
-
-  if (!rmPerfData) {
-    return (
-      <Section title="RM performance">
-        <ApiNotice loading={loading} error={error} onRetry={reload} />
-      </Section>
-    );
-  }
+  }, [area]);
 
   const peerLabel = area === 'All areas' ? 'Bank average' : 'Region average';
   const shown = v.rows
@@ -154,7 +136,7 @@ export function RmPerformance({ area }) {
           ? b.plafonB - a.plafonB
           : b[sortKey] - a[sortKey]);
   const pick = (q) => setQuad(quad === q ? null : q);
-  const hidden = rmPerfData.hidden?.[area] || 0;
+  const hidden = rmPerfData.hidden[area] || 0;
 
   const metricCol = (m) => ({
     key: m.key,

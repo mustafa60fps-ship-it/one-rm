@@ -1,0 +1,538 @@
+{
+ "ONERM": {
+  "source": "TestDB.dbo.vw_OneRM",
+  "sheet": "-",
+  "systemDate": "30 Nov 2026",
+  "rows": 6,
+  "activeRows": 5,
+  "erWithResults": [
+   "ER-02",
+   "ER-03",
+   "ER-09"
+  ],
+  "regions": [
+   {
+    "name": "Region 1 - Jakarta",
+    "branches": 1,
+    "accounts": 3,
+    "plafondB": 2.2,
+    "outstandingB": 1.5,
+    "issues": 1
+   },
+   {
+    "name": "Region 5 - Sumatera",
+    "branches": 1,
+    "accounts": 2,
+    "plafondB": 0.8,
+    "outstandingB": 0.6,
+    "issues": 2
+   }
+  ],
+  "notInSource": [
+   {
+    "label": "Qualified opportunities",
+    "needs": "opportunity / lead records with a qualification status"
+   },
+   {
+    "label": "High-priority clients",
+    "needs": "a client priority or score"
+   },
+   {
+    "label": "Contacted this month",
+    "needs": "RM contact activity with dates"
+   },
+   {
+    "label": "Estimated conversion",
+    "needs": "conversion outcome and value per opportunity"
+   },
+   {
+    "label": "Opportunity funnel",
+    "needs": "signals, qualified, RM accepted, contacted and converted per opportunity"
+   },
+   {
+    "label": "Issue level (High / Medium / Low)",
+    "needs": "an agreed rule or a level column"
+   }
+  ]
+ },
+ "ER_SOURCE": {
+  "source": "TestDB.dbo.vw_OneRM",
+  "sheet": "-",
+  "rows": 6
+ },
+ "ER_AUDIT_PERIOD": "Audit Period 1 Sep 2025 - 31 Aug 2026",
+ "ER_LIST": [
+  {
+   "id": "ER-01",
+   "product": "Mortgage",
+   "description": "Analisa Pembayaran Komisi Pihak Ketiga",
+   "column": null,
+   "status": "missing",
+   "values": {},
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-01.xlsx"
+  },
+  {
+   "id": "ER-02",
+   "product": "Mortgage",
+   "description": "Analisa Kesesuaian Pricing",
+   "column": "Pricing Analytics",
+   "status": "result",
+   "values": {
+    "PASS": 5,
+    "ALERT - test": 1
+   },
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-02.xlsx"
+  },
+  {
+   "id": "ER-03",
+   "product": "Mortgage",
+   "description": "Analisa Dokumen Pending belum diserahkan ke SCS",
+   "column": "PENDING_DOCUMENT",
+   "status": "result",
+   "values": {
+    "ALERT - test": 1
+   },
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-03.xlsx"
+  },
+  {
+   "id": "ER-04",
+   "product": "Mortgage",
+   "description": "Jenis Agunan sudah sesuai dengan fasilitas pinjaman",
+   "column": "Product vs Collateral Matrix",
+   "status": "empty",
+   "values": {},
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-04.xlsx"
+  },
+  {
+   "id": "ER-05",
+   "product": "Mortgage",
+   "description": "Usia minimum sudah sesuai dengan ketentuan",
+   "column": "Minimum Booking Age",
+   "status": "empty",
+   "values": {},
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-05.xlsx"
+  },
+  {
+   "id": "ER-06",
+   "product": "Mortgage",
+   "description": "Tidak ada NPWP yang digunakan untuk 2 CIF yang berbeda",
+   "column": "NPWP Used for > 1 CIF",
+   "status": "empty",
+   "values": {},
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-06.xlsx"
+  },
+  {
+   "id": "ER-07",
+   "product": "Mortgage",
+   "description": "Take over below 100 Juta",
+   "column": "Takeover Below 100 Mio",
+   "status": "empty",
+   "values": {},
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-07.xlsx"
+  },
+  {
+   "id": "ER-08",
+   "product": "Mortgage",
+   "description": "Fasilitas pembelian tanah dan tenor lebih dari 8 tahun",
+   "column": "Land > 8 Tahun",
+   "status": "empty",
+   "values": {},
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-08.xlsx"
+  },
+  {
+   "id": "ER-09",
+   "product": "Mortgage",
+   "description": "Usia saat jatuh tempo melebihi max ketentuan RAC",
+   "column": "Age at Maturity",
+   "status": "result",
+   "values": {
+    "ALERT - test": 1
+   },
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-09.xlsx"
+  },
+  {
+   "id": "ER-10",
+   "product": "Mortgage",
+   "description": "Prewash data RCS status banyak (SLA Berapa Lama)",
+   "column": null,
+   "status": "missing",
+   "values": {},
+   "rule": null,
+   "rowsTested": null,
+   "file": "ER-10.xlsx"
+  }
+ ],
+ "ER_PRODUCTS": [
+  "Mortgage"
+ ],
+ "ER_BRANCHES": {
+  "Region 1 - Jakarta": [
+   "Jakarta - Test"
+  ],
+  "Region 5 - Sumatera": [
+   "Medan - Test"
+  ]
+ },
+ "ER_POTENTIAL": {
+  "Jakarta - Test": {
+   "ER-01": null,
+   "ER-02": 1,
+   "ER-03": 0,
+   "ER-04": null,
+   "ER-05": null,
+   "ER-06": null,
+   "ER-07": null,
+   "ER-08": null,
+   "ER-09": 0,
+   "ER-10": null
+  },
+  "Medan - Test": {
+   "ER-01": null,
+   "ER-02": 0,
+   "ER-03": 1,
+   "ER-04": null,
+   "ER-05": null,
+   "ER-06": null,
+   "ER-07": null,
+   "ER-08": null,
+   "ER-09": 1,
+   "ER-10": null
+  }
+ },
+ "SAMPLE_META": {
+  "source": "TestDB.dbo.vw_OneRM",
+  "period": "Audit Period 1 Sep 2025 - 31 Aug 2026",
+  "auditFrom": "2025-09-01",
+  "auditTo": "2026-08-31",
+  "types": [
+   {
+    "id": "docAccuracy",
+    "label": "Sample Akurasi Dokumen",
+    "detailLabel": "Facility purpose",
+    "description": "Accounts to check that the loan documents match the data in the system.",
+    "rule": "All accounts (no extra condition)."
+   },
+   {
+    "id": "highRisk",
+    "label": "Sample High Risk",
+    "detailLabel": "Risk signal",
+    "description": "Accounts with a payment problem.",
+    "rule": "Kolektibilitas 2 or higher (Days_Past_Due above 0)."
+   },
+   {
+    "id": "prewash",
+    "label": "Sample Prewash",
+    "detailLabel": "RCS parking branch",
+    "description": "Accounts parked at another RCS branch.",
+    "rule": "Parking Branch RCS is a different branch from Branch_Name."
+   },
+   {
+    "id": "commission",
+    "label": "Sample Komisi",
+    "detailLabel": "Developer / agent",
+    "description": "Accounts brought in by a third party that may receive a commission.",
+    "rule": "Referal is \"7 - DEVELOPER\" or \"99 - Property Agent or Realtor\"."
+   }
+  ],
+  "branches": [
+   {
+    "name": "Jakarta - Test",
+    "code": "00001",
+    "region": "Region 1 - Jakarta",
+    "city": "Jakarta"
+   },
+   {
+    "name": "Medan - Test",
+    "code": "00002",
+    "region": "Region 5 - Sumatera",
+    "city": "Medan"
+   }
+  ],
+  "lists": {
+   "name": [
+    "Test 1",
+    "Test 2",
+    "Test 3",
+    "Test 4",
+    "Test 5"
+   ],
+   "sales": [
+    "S1 - Test",
+    "S2 - Test",
+    "S3 - Test",
+    "S4 - Test",
+    "S5 - Test",
+    "S6 - Test"
+   ],
+   "product": [
+    "Housing IDR"
+   ],
+   "purpose": [
+    "Pembelian Ruko"
+   ],
+   "parking": [
+    "00001 - Jakarta - Test",
+    "00002 - Medan - Test"
+   ],
+   "developer": [
+    "PT Test"
+   ],
+   "devCategory": [
+    "Developer Tier 1"
+   ],
+   "referal": [
+    "7 - DEVELOPER"
+   ],
+   "primSec": [
+    "01 - Primary"
+   ],
+   "propType": [
+    "Ruko"
+   ],
+   "salesBranch": [],
+   "dpdBucket": [
+    "Current"
+   ],
+   "branchType": [
+    "Conventional",
+    "Sharia"
+   ]
+  },
+  "fields": [
+   "account",
+   "cif",
+   "name",
+   "branch",
+   "sales",
+   "product",
+   "purpose",
+   "kol",
+   "status",
+   "osJt",
+   "plafondJt",
+   "openDate",
+   "dpd",
+   "parking",
+   "developer",
+   "devCategory",
+   "referal",
+   "samples",
+   "cbp",
+   "npl",
+   "primSec",
+   "propType",
+   "ltv",
+   "rate",
+   "salesBranch",
+   "dpdBucket",
+   "branchType",
+   "ers"
+  ],
+  "statuses": [
+   "Aktif",
+   "Lunas"
+  ],
+  "mismatchAvailable": false,
+  "salesPerAccount": true
+ },
+ "SAMPLE_ROWS": [
+  [
+   "ACC001",
+   "1",
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   "Aktif",
+   400.0,
+   500.0,
+   "2025-10-05",
+   0,
+   0,
+   0,
+   0,
+   0,
+   9,
+   "",
+   0,
+   0,
+   0,
+   0.7,
+   10.5,
+   -1,
+   0,
+   0,
+   2
+  ],
+  [
+   "ACC002",
+   "2",
+   1,
+   0,
+   1,
+   0,
+   0,
+   3,
+   "Aktif",
+   800.0,
+   1000.0,
+   "2024-01-10",
+   100,
+   0,
+   0,
+   0,
+   0,
+   11,
+   "",
+   1,
+   0,
+   0,
+   0.7,
+   10.5,
+   -1,
+   0,
+   0,
+   0
+  ],
+  [
+   "ACC003",
+   "3",
+   2,
+   0,
+   2,
+   0,
+   0,
+   1,
+   "Lunas",
+   0.0,
+   300.0,
+   "2020-03-01",
+   0,
+   0,
+   0,
+   0,
+   0,
+   9,
+   "",
+   0,
+   0,
+   0,
+   0.7,
+   10.5,
+   -1,
+   0,
+   0,
+   0
+  ],
+  [
+   "ACC004",
+   "4",
+   3,
+   1,
+   3,
+   0,
+   0,
+   2,
+   "Aktif",
+   500.0,
+   600.0,
+   "2026-02-01",
+   10,
+   1,
+   0,
+   0,
+   0,
+   11,
+   "",
+   0,
+   0,
+   0,
+   0.7,
+   10.5,
+   -1,
+   0,
+   1,
+   4
+  ],
+  [
+   "ACC005",
+   "5",
+   4,
+   1,
+   4,
+   0,
+   0,
+   5,
+   "Aktif",
+   100.0,
+   200.0,
+   "2023-06-01",
+   200,
+   1,
+   0,
+   0,
+   0,
+   11,
+   "",
+   1,
+   0,
+   0,
+   0.7,
+   10.5,
+   -1,
+   0,
+   1,
+   256
+  ],
+  [
+   "ACC006",
+   "1",
+   0,
+   0,
+   5,
+   0,
+   0,
+   1,
+   "Aktif",
+   300.0,
+   700.0,
+   "2025-12-01",
+   0,
+   0,
+   0,
+   0,
+   0,
+   9,
+   "",
+   0,
+   0,
+   0,
+   0.7,
+   10.5,
+   -1,
+   0,
+   0,
+   0
+  ]
+ ]
+}

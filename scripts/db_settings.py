@@ -1,33 +1,33 @@
 """
-SQL Server settings for the One RM Analytics data.  <<< FILL IN THE PLACES MARKED "TODO" >>>
+SQL Server settings for the One RM Analytics and Mortgage data.  <<< FILL IN THE PLACES MARKED "TODO" >>>
 
 Sign-in uses your Windows login (Trusted Connection): no username or password goes in this file,
 so it is safe to share. Whoever runs the scripts needs read access to the views below.
 
 How to use
-  1. Fill in SERVER, DATABASE and ONERM_VIEW (ask the database owner for the names).
+  1. Fill in SERVER, DATABASE, ONERM_VIEW and MORTGAGE_VIEW (ask the database owner for the names).
   2. Test:     python scripts/test_db_connection.py
-  3. Switch:   set DATA_SOURCE = 'database' below (or run once with:  python scripts/build_onerm_data.py --source database)
-  4. Rebuild:  python scripts/build_onerm_data.py   -> the dashboard files in src/ are rebuilt from SQL Server
+  3. Rebuild:  python scripts/build_onerm_data.py      (One RM Analytics)
+               python scripts/build_kpr_data.py        (Mortgage)
+               python scripts/build_rm_data.py         (RM performance)
 
-The view must return the SAME column names as the "Data" sheet of data/OneRMAnalyticsDummy7.xlsx.
-The full list is in sql/onerm_view_template.sql (and in ONERM_COLUMNS in build_onerm_data.py).
+The views must return exactly the column names listed in sql/onerm_view_template.sql and
+sql/mortgage_view_template.sql.
 """
 
-# 'excel'    = read data/OneRMAnalyticsDummy7.xlsx (prototype, dummy data)
 # 'database' = read the SQL Server views below
-DATA_SOURCE = 'excel'
+# 'excel'    = read a workbook from data/ (none is included; a failed database read never falls back to Excel)
+DATA_SOURCE = 'database'
 
 # ---------- where the data is ----------
 SERVER = '<TODO server name>'            # e.g. 'SQLPRD01' or 'SQLPRD01\\INSTANCE' or 'sqlprd01.bank.local,1433'
 DATABASE = '<TODO database name>'        # e.g. 'AuditAnalytics'
 
-# One row per account, same columns as the Excel "Data" sheet
+# One row per account, columns as in sql/onerm_view_template.sql
 ONERM_VIEW = '<TODO schema>.<TODO one_rm_view>'           # e.g. 'dbo.vw_OneRM_Mortgage'
 
-# Branch -> City and Region (columns Branch_Code, Branch_Name, City, Region).
-# None = keep using data/OneRM_Branch_Region_Mapping.xlsx (the 6 dashboard regions are our own grouping).
-BRANCH_MAPPING_VIEW = None                                  # e.g. 'dbo.vw_Branch_Region'
+# One row per mortgage account, columns as in sql/mortgage_view_template.sql
+MORTGAGE_VIEW = '<TODO schema>.<TODO mortgage_view>'     # e.g. 'dbo.vw_Mortgage_Audit'
 
 # Rule text per ER result column (columns: Result column, Rule used (assumptions marked), Rows tested, ALERT count).
 # None = the dashboard shows the ER results without the rule text.

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import './App.css';
 import { KprAudit, KprCollection, PersonalLoanAudit, KPR_TABS } from './auditPages';
-import { PageTabs } from './auditComponents';
+import { NotInData, PageTabs } from './auditComponents';
 import { ErDashboard } from './erPage';
 import { WealthCreditLineAudit } from './wclPage';
 import { ExportButton, RmBulletin } from './bulletin';
@@ -10,11 +10,13 @@ import { SampleTab } from './rmSampleTab';
 import { AuditeeProfile } from './rmAuditeeProfile';
 import { RmSummary } from './rmSummary';
 import {
-  Page, FilterChips, KpiRow, Panel, HBars, Donut, ActionList, Icon, ApiNotice, COLORS,
+  Page, FilterChips, KpiRow, Panel, HBars, Icon, COLORS,
 } from './components';
-import { modules } from './data';
+import {
+  modules, regions, regional, products,
+} from './data';
 import { ONERM } from './rmRegionData';
-import { useApiData } from './api';
+import kprData from './kprData';
 
 /* Screen 1: Main menu */
 function MainMenu({ go }) {
@@ -63,8 +65,8 @@ const rmFigures = (area) => (area === 'All areas' ? RM_TOTAL : ONERM.regions.fin
 function SourceNote() {
   return (
     <p className="onerm-source">
-      Source: <b>{ONERM.source}</b> (sheet "{ONERM.sheet}", {ONERM.rows.toLocaleString('en-US')} rows) •
-      Position {ONERM.systemDate} (System_Date) • Region and city from <b>{ONERM.mapping}</b> (not in the dataset; assumption to confirm)
+      Source: <b>{ONERM.source}</b> ({ONERM.rows.toLocaleString('en-US')} rows) •
+      Position {ONERM.systemDate} (System_Date) • Region and city from the Region and City columns
     </p>
   );
 }
@@ -170,6 +172,7 @@ function RmRegionList({ go, setRmArea }) {
   const [sortKey, setSortKey] = useState('plafondB');
   const [desc, setDesc] = useState(true);
 
+  // Clicking the active sort again flips the order
   const pickSort = (key) => {
     if (key === sortKey) setDesc(!desc);
     else { setSortKey(key); setDesc(true); }
@@ -211,7 +214,7 @@ function RmRegionList({ go, setRmArea }) {
         </div>
 
         {rows.map((r) => (
-          <button key={r.name} className={'region-row region-item' + (r.name === 'Not mapped' ? ' region-unmapped' : '')} onClick={() => open(r.name)}>
+          <button key={r.name} className="region-row region-item" onClick={() => open(r.name)}>
             <span className="region-name">
               {r.name}
               <span className="region-sub">{r.branches} branches • {r.accounts.toLocaleString('en-US')} active accounts</span>
@@ -234,8 +237,7 @@ function RmRegionList({ go, setRmArea }) {
       <SourceNote />
       <p className="onerm-source">
         Plafond and Outstanding: active accounts (Status = 1). Potential issues: accounts with an ER result other than PASS;
-        only {ONERM.erWithResults.length} of the 10 ERs have results in the source. "Not mapped" = branches that are not regional
-        (Head Office-Human Resources, Centralized Private Banking Operation).
+        only {ONERM.erWithResults.length} of the 10 ERs have results in the source.
       </p>
     </Page>
   );
@@ -243,9 +245,6 @@ function RmRegionList({ go, setRmArea }) {
 
 /* Screen 4: Region selection */
 function SelectRegion({ go }) {
-  const { data, loading, error, reload } = useApiData('/api/v1/consumer-lending/overview/');
-  const regions = data?.regions || [];
-
   return (
     <Page
       title="Select a region"
@@ -253,7 +252,6 @@ function SelectRegion({ go }) {
       backLabel="Back to main menu"
       onBack={() => go('menu')}
     >
-      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
       <div className="tile-grid">
         {regions.map((r) => (
           <button key={r.name} className="tile" style={{ borderLeftColor: COLORS[r.color] }} onClick={() => go('regional', r.name)}>
@@ -272,53 +270,40 @@ function SelectRegion({ go }) {
 
 /* Screen 5: Consumer lending regional dashboard */
 function Regional({ go, region }) {
-  const { data, loading, error, reload } = useApiData(
-    `/api/v1/consumer-lending/overview/?region=${encodeURIComponent(region)}`,
-  );
-  const regional = data?.regional;
-
   return (
     <Page
       title="Consumer Lending | Regional dashboard"
-      subtitle={`${regional?.region || region} • ${data?.asOf || ''} • All branches`}
+      subtitle={`${region} • Oct 2026 • All branches`}
       backLabel="Change region"
       onBack={() => go('regions')}
     >
-      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
-      {regional && (
-        <>
-          <FilterChips items={regional.filters} />
-          <KpiRow items={regional.kpis} />
-          <div className="grid-1-1">
-            <Panel title="Product portfolio mix" subtitle="Outstanding balance | Rp trillion">
-              <HBars items={regional.products} mode="track" format={(v) => Number(v).toFixed(2)} />
-            </Panel>
-            <Panel
-              title="Branch performance"
-              subtitle={`Relative outstanding vs regional branch average (line = ${regional.branchTarget}%) | top branches`}
-              footer={<button className="link-btn panel-link" onClick={() => go('products')}>Select product ›</button>}
-            >
-              <HBars
-                items={regional.branches}
-                mode="track"
-                max={Math.max(120, ...regional.branches.map((b) => b.value + 10))}
-                format={(v) => v + '%'}
-                target={regional.branchTarget}
-                colorFor={(b) => (b.value >= regional.branchTarget ? 'green' : 'orange')}
-              />
-            </Panel>
-          </div>
-        </>
-      )}
+      <FilterChips items={regional.filters} />
+      <KpiRow items={regional.kpis} />
+      <div className="grid-1-1">
+        <Panel title="Product portfolio mix" subtitle="Outstanding balance | Rp trillion">
+          <HBars items={regional.products} mode="track" max={25} format={(v) => v.toFixed(1)} />
+        </Panel>
+        <Panel
+          title="Branch performance"
+          subtitle={`New bookings vs target (line = ${regional.branchTarget}%) | top 5 branches`}
+          footer={<button className="link-btn panel-link" onClick={() => go('products')}>Select product ›</button>}
+        >
+          <HBars
+            items={regional.branches}
+            mode="track"
+            max={120}
+            format={(v) => v + '%'}
+            target={regional.branchTarget}
+            colorFor={(b) => (b.value >= regional.branchTarget ? 'green' : 'orange')}
+          />
+        </Panel>
+      </div>
     </Page>
   );
 }
 
 /* Screen 6: Product selection */
 function SelectProduct({ go }) {
-  const { data, loading, error, reload } = useApiData('/api/v1/consumer-lending/overview/');
-  const products = data?.products || [];
-
   return (
     <Page
       title="Select a product"
@@ -326,7 +311,6 @@ function SelectProduct({ go }) {
       backLabel="Back to main menu"
       onBack={() => go('menu')}
     >
-      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
       <div className="module-grid module-grid-4">
         {products.map((p) => (
           <div key={p.name} className={'module-card product-card' + (p.target ? '' : ' is-disabled')} style={{ borderTopColor: COLORS[p.color] }}>
@@ -353,38 +337,37 @@ function SelectProduct({ go }) {
 }
 
 /* Screen 7: Mortgage performance */
-function Mortgage({ go, region }) {
-  const { data, loading, error, reload } = useApiData(
-    `/api/v1/consumer-lending/overview/?region=${encodeURIComponent(region)}`,
-  );
-  const mortgage = data?.mortgage;
-
+function Mortgage({ go }) {
   return (
     <Page
       title="Mortgage | Performance dashboard"
-      subtitle={`${data?.regional?.region || region} • ${data?.asOf || ''} • All branches`}
+      subtitle={`Position ${kprData.asOf}`}
       backLabel="Back to product selection"
       onBack={() => go('products')}
     >
       <PageTabs tabs={KPR_TABS} active="mortgage" go={go} />
-      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
-      {mortgage && (
-        <>
-          <FilterChips items={mortgage.filters} />
-          <KpiRow items={mortgage.kpis} />
-          <div className="grid-3">
-            <Panel title="Portfolio funnel" subtitle="Facility breakdown | % of previous stage">
-              <HBars items={mortgage.funnel} mode="funnel" showConversion />
-            </Panel>
-            <Panel title="Risk mix" subtitle={mortgage.mixSubtitle || 'Outstanding balance distribution'}>
-              <Donut items={mortgage.ltv} centerValue={mortgage.ltvCenter.value} centerLabel={mortgage.ltvCenter.label} />
-            </Panel>
-            <Panel title="Key actions" subtitle="Priority items for business and risk teams">
-              <ActionList items={mortgage.actions} />
-            </Panel>
-          </div>
-        </>
-      )}
+      <Panel title="Application funnel, approval rate and key actions">
+        <NotInData needs="loan application records (submitted, complete, approved, booked)" />
+      </Panel>
+    </Page>
+  );
+}
+
+/* Shown instead of a page whose SQL data has not been loaded yet */
+const NO_DATA = {
+  ...(ONERM.rows ? {} : { rm: 'One RM Analytics', rmRegions: 'One RM Analytics' }),
+  ...(kprData.rows ? {} : { kprAudit: 'Mortgage', kprCollection: 'Mortgage', mortgage: 'Mortgage' }),
+};
+
+function NoData({ go, name }) {
+  return (
+    <Page title={name} subtitle="No data yet" backLabel="Back to main menu" onBack={() => go('menu')}>
+      <Panel title="Connect SQL Server to see this page">
+        <p>
+          Fill in <code>scripts/db_settings.py</code>, run the build scripts, then reload.
+          The steps are in <code>docs/SQL_CONNECTION.md</code>.
+        </p>
+      </Panel>
     </Page>
   );
 }
@@ -407,7 +390,9 @@ const SCREENS = {
 export default function App() {
   const [screen, setScreen] = useState('menu');
   const [region, setRegion] = useState('Jakarta');
+  // Area shown in the One RM Analytics cockpit (set by the region list or the dropdown)
   const [rmArea, setRmArea] = useState('All areas');
+  // Region shown on the KPR audit and collection pages
   const [kprRegion, setKprRegion] = useState('All regions');
 
   const go = (next, newRegion) => {
@@ -416,15 +401,15 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
+  if (NO_DATA[screen]) return <NoData go={go} name={NO_DATA[screen]} />;
+
   const Screen = SCREENS[screen];
-  return (
-    <Screen
+  return <Screen
       go={go}
       region={region}
       rmArea={rmArea}
       setRmArea={setRmArea}
       kprRegion={kprRegion}
       setKprRegion={setKprRegion}
-    />
-  );
+    />;
 }

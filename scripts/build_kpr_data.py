@@ -3,8 +3,9 @@ Builds src/kprData.js from the mortgage (KPR) audit extract.
 
 Usage (from the my-app folder):
     npm run data:kpr                      (or: py scripts/build_kpr_data.py)
-The mortgage Excel is found in the data folder by its columns (KPR_COLUMNS), whatever its file or sheet name.
-A path can still be given:  py scripts/build_kpr_data.py "data/Mortgage.xlsx"
+Reads the SQL Server view MORTGAGE_VIEW in scripts/db_settings.py (columns: sql/mortgage_view_template.sql).
+An Excel file with the same columns still works:  py scripts/build_kpr_data.py --source excel "data/File.xlsx"
+The Django API in backend/ calls build_payload() below, so both use the same calculations.
 
 Needs: pandas and openpyxl  (py -m pip install --user pandas openpyxl)
 
@@ -29,16 +30,21 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import db_connection as D  # noqa: E402  (pyodbc itself is only imported when connecting)
+import db_settings as S  # noqa: E402
 from excel_finder import find_excel  # noqa: E402
 
-# Columns this script reads; used to recognise the mortgage Excel in data/.
+# Columns this script and build_rm_data.py read (view and Excel must have them all)
 KPR_COLUMNS = [
     'Balance_Equivalent_IDR', 'Original_Balance_Equivalent_IDR/ Plafon', 'Days_Past_Due', 'Area',
     'Branch (Syariah/Konvensional)', 'Branch_Name', 'Customer_CIF', 'Facility_Tenure', 'Interest Rate',
     'Interest Rate Flag', 'Interest Rate from Pricing', 'Kolektibilitas', 'Maturity_Date', 'NPL Flag', 'Open_Date',
     'Paid_Off_Date', 'Periode Audit/As of', 'Primary/Secondary', 'Product_Description', 'Referal',
-    'Sales Name_With Branch', 'Status',
+    'Sales Name_With Branch', 'Status', 'LTV', 'Sales RCS',
 ]
+NUMERIC_COLUMNS = ['Balance_Equivalent_IDR', 'Original_Balance_Equivalent_IDR/ Plafon', 'Days_Past_Due',
+                   'Facility_Tenure', 'Interest Rate', 'Interest Rate from Pricing', 'Kolektibilitas', 'LTV']
+DATE_COLUMNS = ['Open_Date', 'Maturity_Date', 'Paid_Off_Date', 'Periode Audit/As of']
 AREA_TO_REGION = {
     'Area Jakarta': 'Jakarta', 'Area Tangerang': 'Jakarta', 'Area Bekasi': 'Jakarta',
     'Area Bandung': 'Jabar & Jateng', 'Area Semarang': 'Jabar & Jateng', 'Area Yogyakarta': 'Jabar & Jateng',
@@ -63,9 +69,24 @@ def wavg(df, col):
     return round(float((df[col] * df['os']).sum() / w), 2) if w else 0.0
 
 
-def load(path, sheet):
-    df = pd.read_excel(path, sheet_name=sheet)
+def load_source(source=None, path=None):
+    """(prepared accounts, source name). source: 'excel' | 'database' | None (= DATA_SOURCE in db_settings.py)."""
+    if D.pick_source(source) == 'excel':
+        src, sheet = find_excel(KPR_COLUMNS, 'Mortgage (KPR)', path)
+        return prepare(pd.read_excel(src, sheet_name=sheet)), src.name
+    conn = D.connect('MORTGAGE_VIEW')
+    try:
+        print(f'Mortgage: reading {S.MORTGAGE_VIEW} on {S.SERVER}/{S.DATABASE}')
+        df = D.read_accounts(conn, S.MORTGAGE_VIEW, KPR_COLUMNS, ['Customer_CIF'], NUMERIC_COLUMNS)
+    finally:
+        conn.close()
+    return prepare(df), f'{S.DATABASE}.{S.MORTGAGE_VIEW}'
+
+
+def prepare(df):
     df.columns = [str(c).strip() for c in df.columns]
+    for c in DATE_COLUMNS:
+        df[c] = pd.to_datetime(df[c])
     df = df.rename(columns={
         'Balance_Equivalent_IDR': 'os',
         'Original_Balance_Equivalent_IDR/ Plafon': 'plafon',
@@ -73,9 +94,9 @@ def load(path, sheet):
     })
     df['region'] = df['Area'].map(AREA_TO_REGION)
     df.loc[df['Branch (Syariah/Konvensional)'] == 'Syariah', 'region'] = 'Syariah'
-    missing = df['region'].isna().sum()
-    if missing:
-        raise SystemExit(f'{missing} rows have an Area not listed in AREA_TO_REGION')
+    missing = df.loc[df['region'].isna(), 'Area']
+    if len(missing):
+        raise SystemExit(f'{len(missing)} rows have an Area not listed in AREA_TO_REGION: {sorted(missing.astype(str).unique())}')
     df['area'] = df['Area'].str.replace('Area ', '', regex=False)
     df['npl'] = df['NPL Flag'].eq('Y')
     df['vintage'] = df['Open_Date'].dt.year
@@ -285,26 +306,33 @@ def build(all_df, as_of):
     return {'audit': audit, 'collection': collection, 'unitLabel': labels[row_key], 'worstLabel': labels[worst_key]}
 
 
-def main():
-    src, sheet = find_excel(KPR_COLUMNS, 'Mortgage (KPR)', sys.argv[1] if len(sys.argv) > 1 else None)
-    out = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent / 'src' / 'kprData.js')
-    df = load(src, sheet)
+def build_payload(source=None, path=None):
+    """Everything the Mortgage pages show, as a plain dict. Used by main() below and by the Django API."""
+    df, name = load_source(source, path)
     as_of = df['Periode Audit/As of'].max()
     views = {'All regions': build(df, as_of)}
-    for r in REGIONS:
+    has_open = set(df.loc[df['Status'] != 'Closed', 'region'])   # a region without open accounts has nothing to show
+    regions = [r for r in REGIONS if r in has_open]
+    for r in regions:
         views[r] = build(df[df['region'] == r], as_of)
-    payload = {
+    return {
         'asOf': as_of.strftime('%d %b %Y'),
-        'source': src.name,
-        'regions': ['All regions'] + REGIONS,
+        'source': name,
+        'rows': int(len(df)),
+        'regions': ['All regions'] + regions,
         'views': views,
     }
+
+
+def main():
+    source, args = D.cli_args()
+    payload = build_payload(source, args[0] if args else None)
+    out = Path(args[1] if len(args) > 1 else Path(__file__).resolve().parent.parent / 'src' / 'kprData.js')
     out.write_text(
-        '// GENERATED by scripts/build_kpr_data.py from ' + src.name + '. Do not edit by hand:\n'
-        '// change the Excel or the script, then run the script again.\n'
+        '// GENERATED by scripts/build_kpr_data.py from ' + payload['source'] + '. Do not edit by hand.\n'
         'const kprData = ' + json.dumps(payload, indent=1, ensure_ascii=False) + ';\n\nexport default kprData;\n',
         encoding='utf-8')
-    print(f'Wrote {out} ({len(views)} views, as of {payload["asOf"]})')
+    print(f'Wrote {out} ({len(payload["views"])} views, as of {payload["asOf"]})')
 
 
 if __name__ == '__main__':

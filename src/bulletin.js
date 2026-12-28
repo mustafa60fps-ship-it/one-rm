@@ -281,7 +281,7 @@ function mortgageMethod(v, scope) {
       'Money: Rp B = billion, Rp T = trillion (1 T = 1,000 B), rounded to one or two decimals. Percentages are rounded, so parts may not add up to exactly 100%.',
       'These thresholds are set for this dashboard mock-up. They are not bank policy and should be confirmed before the bulletin is used.',
     ],
-    footerLines: [`Source: ${kprData.source}`, 'Dummy data, summary figures only'],
+    footerLines: [`Source: ${kprData.source}`, 'Summary figures only'],
   };
 }
 
@@ -402,7 +402,7 @@ export function MortgageBulletin({ kprRegion, onClose }) {
         </Block>
       </div>
 
-<Footer lines={[`Source: ${kprData.source}`, 'Open accounts only (active + restructured)', 'Dummy data, summary figures only']} />
+<Footer lines={[`Source: ${kprData.source}`, 'Open accounts only (active + restructured)', 'Summary figures only']} />
     </BulletinPreview>
   );
 }
@@ -410,11 +410,6 @@ export function MortgageBulletin({ kprRegion, onClose }) {
 // ---------- One RM: everything below is read from the One RM dataset (rmRegionData.js, rmErData.js) ----------
 
 const rpB = (b) => (b >= 1000 ? `Rp ${(b / 1000).toFixed(2)} T` : `Rp ${b.toFixed(1)} B`);
-const ER_RESULT_TEXT = (e) =>
-  e.status === 'result'
-    ? Object.entries(e.values).map(([k, v]) => `${k} ${num(v)}`).join(', ')
-    : e.status === 'empty' ? 'Empty in every row' : 'No column in the source';
-
 // Potential issues for one ER in a scope; null when the source has no result for that ER
 function erScopeCount(er, branches) {
   if (er.status !== 'result') return null;
@@ -427,7 +422,7 @@ function rmMethod(scope) {
     title: 'One RM Analytics Bulletin',
     scope,
     position: ONERM.systemDate,
-    intro: `Every figure is calculated from ${ONERM.source} (sheet "${ONERM.sheet}", ${num(ONERM.rows)} rows) by scripts/build_onerm_data.py. Nothing is typed in. Where the dataset has no figure, the bulletin says "Not in data".`,
+    intro: `Every figure is calculated from ${ONERM.source} (${num(ONERM.rows)} rows) by scripts/build_onerm_data.py. Nothing is typed in. Where the dataset has no figure, the bulletin says "Not in data".`,
     groups: [
       {
         heading: 'Headline numbers',
@@ -444,7 +439,7 @@ function rmMethod(scope) {
         rows: [
           ['ER results in the source', 'For each ER, the result column it is read from and the values found. A potential issue is a filled value other than PASS. "Empty" = the column is NULL in every row. "No column" = the dataset has no result for this ER.', 'Pricing Analytics, Minimum Booking Age, ...'],
           ['Region overview', 'Branches, active accounts, plafond, outstanding and potential issues per region. All areas = the sum of all rows.', 'as above'],
-          ['Region and city', `Not in the dataset. Each Branch_Code is linked to a city and region by ${ONERM.mapping}, which is an assumption to be confirmed (see its Read_Me sheet).`, 'Branch_Code + mapping'],
+          ['Region and city', 'Read from the Region and City columns of the source; every row has a region.', 'Region, City'],
         ],
       },
       {
@@ -455,9 +450,8 @@ function rmMethod(scope) {
     notes: [
       'Key findings are fixed sentences filled with the Summary tab figures. Red marker: NPL, Kol 2, flagged accounts, ERs without result or unverified ERs above 0.',
       'Money: Rp B = billion, Rp T = trillion (1 T = 1,000 B), rounded.',
-      'DUMMY DATA: the source file is a prototype dataset. In the secure system the same script reads the SQL tables.',
     ],
-    footerLines: [`Source: ${ONERM.source} + ${ONERM.mapping}`, 'Summary figures only'],
+    footerLines: [`Source: ${ONERM.source}`, 'Summary figures only'],
   };
 }
 
@@ -536,7 +530,7 @@ export function RmBulletin({ area, onClose }) {
         </Block>
       </div>
 
-      <Block title="Region overview" sub={`Active accounts. Region from ${ONERM.mapping}${wholeBank ? '' : `. Highlighted: ${area}`}`}>
+      <Block title="Region overview" sub={`Active accounts. Region from the source's Region column${wholeBank ? '' : `. Highlighted: ${area}`}`}>
         <Table
           rows={[...regions, total]}
           highlight={(r) => r.name === area}
@@ -557,7 +551,7 @@ export function RmBulletin({ area, onClose }) {
         </ul>
       </Block>
 
-      <Footer lines={[`Source: ${ONERM.source} + ${ONERM.mapping}`, 'Summary figures only, no customer-level information']} />
+      <Footer lines={[`Source: ${ONERM.source}`, 'Summary figures only, no customer-level information']} />
     </BulletinPreview>
   );
 }
@@ -613,7 +607,7 @@ export function ErReport({ summary, rows, flagged, scope, product, period, onClo
         ) : <p>No account has a potential issue in this scope.</p>}
       </Block>
       <p className="bl-flow-foot">
-        Source: {ER_SOURCE.source} (dummy data) • Actual Issue and Status entered in this browser • Region grouping: {ER_SOURCE.mapping} (assumption)
+        Source: {ER_SOURCE.source} • Actual Issue and Status entered in this browser • Region grouping: the source's Region column
       </p>
     </BulletinPreview>
   );

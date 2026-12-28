@@ -1,4 +1,9 @@
 // Illustrative mock-up data. Replace with real figures or an API later.
+// Exception: the Mortgage product card, which is read from kprData.js.
+import kprData from './kprData';
+import { num, rp } from './auditComponents';
+
+const kpr = kprData.rows ? kprData.views['All regions'].audit.summary : null;
 
 export const modules = [
   {
@@ -50,7 +55,6 @@ export const regional = {
   ],
   // Outstanding balance, Rp trillion
   products: [
-    { label: 'Mortgage', value: 23.8, color: 'red' },
     { label: 'Indirect Auto', value: 6.9, color: 'navy' },
     { label: 'Personal Loan', value: 4.6, color: 'green' },
     { label: 'Wealth Credit Line', value: 2.9, color: 'orange' },
@@ -71,40 +75,8 @@ export const regional = {
 // and from "Select product" on the regional dashboard.
 // target: the screen each card opens (null = not built yet).
 export const products = [
-  { name: 'Mortgage', icon: 'doc', value: 'Rp 23.8 T', share: '62% of portfolio', growth: '+7.4% YoY', color: 'red', target: 'kprAudit' },
+  { name: 'Mortgage', icon: 'doc', value: kpr ? rp(kpr.osB) : 'No data yet', share: kpr ? `${num(kpr.accounts)} open accounts` : '', growth: kpr ? `Position ${kprData.asOf}` : '', color: 'red', target: 'kprAudit' },
   { name: 'Wealth Credit Line', icon: 'grid', value: 'Rp 2.9 T', share: '8% of portfolio', growth: '+11.6% YoY', color: 'orange', target: 'wclAudit' },
   { name: 'Personal Loan', icon: 'search', value: 'Rp 4.6 T', share: '12% of portfolio', growth: '+3.1% YoY', color: 'green', target: 'plAudit' },
   { name: 'Indirect Auto Business', icon: 'doc', value: 'Rp 6.9 T', share: '18% of portfolio', growth: '+4.8% YoY', color: 'navy', target: null },
 ];
-
-export const mortgage = {
-  filters: ['Oct 2026', 'All Branches', 'All Segments', 'New + Takeover'],
-  kpis: [
-    { label: 'Outstanding balance', value: 'Rp 23.8 T', note: '+7.4% YoY', color: 'red' },
-    { label: 'Application value', value: 'Rp 3.42 T', note: '1,284 applications', color: 'navy' },
-    { label: 'Approval rate', value: '73.8%', note: '+3.1 pp MoM', color: 'green' },
-    { label: 'Median LTV', value: '68.4%', note: 'Within risk appetite', color: 'navy' },
-    { label: 'NPL ratio', value: '1.72%', note: '-9 bps YoY', color: 'orange' },
-  ],
-  funnel: [
-    { label: 'Submitted', value: 1284, color: 'navy' },
-    { label: 'Document complete', value: 1082, color: 'slate' },
-    { label: 'Approved', value: 799, color: 'green' },
-    { label: 'Booked', value: 643, color: 'red' },
-  ],
-  // Share of outstanding balance by LTV band, % (placeholder split)
-  ltv: [
-    { label: '≤60%', value: 34, color: 'green' },
-    { label: '61–70%', value: 31, color: 'navy' },
-    { label: '71–80%', value: 24, color: 'orange' },
-    { label: '>80%', value: 11, color: 'red' },
-  ],
-  // Shown in the middle of the risk-mix donut (same figure as the Median LTV KPI)
-  ltvCenter: { value: '68.4%', label: 'Median LTV' },
-  actions: [
-    { title: 'Recover 96 stalled applications', sub: 'Rp 218 B pipeline' },
-    { title: 'Review 41 high-LTV approvals', sub: 'LTV above 80%' },
-    { title: 'Coach 6 branches below target', sub: '<90% booking target' },
-    { title: 'Contact 128 refinancing leads', sub: 'High propensity score' },
-  ],
-};

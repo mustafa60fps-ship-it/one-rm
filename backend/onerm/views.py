@@ -5,7 +5,9 @@ Read-only JSON endpoints. Each returns the same shape as the matching generated 
     GET  /api/onerm/er                = ER_* constants (src/rmErData.js)
     GET  /api/onerm/accounts[?region=Jakarta]
                                       = SAMPLE_META + SAMPLE_ROWS (src/rmSampleData.js), optionally one region only
-    POST /api/onerm/refresh           read Excel / SQL Server again now (instead of waiting for the cache)
+    GET  /api/mortgage                = kprData        (src/kprData.js)
+    POST /api/onerm/refresh           read SQL Server again now (instead of waiting for the cache)
+    POST /api/mortgage/refresh        same, for Mortgage
 """
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
@@ -23,7 +25,7 @@ def _guard(fn):
         try:
             return fn(request, *args, **kwargs)
         except (Exception, SystemExit) as e:  # noqa: BLE001  SystemExit = the build script's own error messages
-            return _json({'error': 'Could not load the One RM data', 'detail': str(e)}, status=503)
+            return _json({'error': 'Could not load the data', 'detail': str(e)}, status=503)
     wrapper.__name__ = fn.__name__
     return wrapper
 
@@ -36,19 +38,19 @@ def health(request):
 @require_GET
 @_guard
 def regions(request):
-    return _json(services.get_data()['regions'])
+    return _json(services.get_data('onerm')['regions'])
 
 
 @require_GET
 @_guard
 def er(request):
-    return _json(services.get_data()['er'])
+    return _json(services.get_data('onerm')['er'])
 
 
 @require_GET
 @_guard
 def accounts(request):
-    data = services.get_data()['accounts']
+    data = services.get_data('onerm')['accounts']
     region = request.GET.get('region')
     if not region or region == 'All areas':
         return _json(data)
@@ -64,5 +66,18 @@ def accounts(request):
 @require_POST
 @_guard
 def refresh(request):
-    services.get_data(refresh=True)
+    services.get_data('onerm', refresh=True)
+    return _json({'ok': True, **services.status()})
+
+
+@require_GET
+@_guard
+def mortgage(request):
+    return _json(services.get_data('mortgage'))
+
+
+@require_POST
+@_guard
+def mortgage_refresh(request):
+    services.get_data('mortgage', refresh=True)
     return _json({'ok': True, **services.status()})

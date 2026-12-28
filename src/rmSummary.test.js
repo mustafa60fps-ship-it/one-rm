@@ -5,6 +5,11 @@ import { ONERM } from './rmRegionData';
 import { render } from '@testing-library/react';
 import { RmBulletin, RM_FINDINGS } from './bulletin';
 
+// Made-up rows from scripts/test_sql_source.py
+jest.mock('./rmRegionData', () => require('./testData/onerm.json'));
+jest.mock('./rmErData', () => require('./testData/onerm.json'));
+jest.mock('./rmSampleData', () => require('./testData/onerm.json'));
+
 const num = (n) => n.toLocaleString('en-US');
 const textOf = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
@@ -30,7 +35,7 @@ test('summary shows one band per tab, with the same figures as those tabs', () =
   });
 
   // ER: per-ER potential issues, and flagged accounts = "Potential issues" in the KPI row
-  expect(html).toContain('title="ER-02 Analisa Kesesuaian Pricing: 390"');
+  expect(html).toContain('title="ER-02 Analisa Kesesuaian Pricing: 1"');
   const flagged = ACCOUNTS.filter((a) => a.ers).length;
   expect(flagged).toBe(ONERM.regions.reduce((s, r) => s + (r.issues || 0), 0));
   expect(text).toContain(`${num(flagged)} Accounts flagged`);

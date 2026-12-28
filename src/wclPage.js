@@ -1,11 +1,11 @@
 // Consumer Lending: Wealth Credit Line audit dashboard.
-// Data: fetched from Django backend /api/v1/wcl/dashboard/.
+// Data: src/wclData.js, built by scripts/build_wcl_data.py from the Wealth Credit Line Excel in data/ (found by its columns).
 import { useState } from 'react';
-import { Page, KpiRow, ApiNotice } from './components';
+import { Page, KpiRow } from './components';
 import {
   Section, SubPanel, RegionSelect, StackedBar, VBars, TrackBars, DataTable, DonutChart, SplitBar, rp, pct, num, heatVsAvg,
 } from './auditComponents';
-import { useApiData } from './api';
+import wclData from './wclData';
 
 const KOL_COLORS = ['#8cbf6b', '#e9b949', '#e58e3a', '#d4642f', '#a8322a'];
 const ALERT_SHORT = {
@@ -53,22 +53,7 @@ const PRODUCT_COLORS = ['#9b2a24', '#1f2d3a', '#c7802f'];
 
 export function WealthCreditLineAudit({ go }) {
   const [region, setRegion] = useState('All regions');
-  const { data: wclData, loading, error, reload } = useApiData('/api/v1/wcl/dashboard/');
-  const v = wclData?.views?.[region];
-
-  if (!v) {
-    return (
-      <Page
-        title="Wealth Credit Line Portfolio: audit dashboard"
-        subtitle="Wealth credit line facilities"
-        backLabel="Back to product selection"
-        onBack={() => go('products')}
-      >
-        <ApiNotice loading={loading} error={error} onRetry={reload} />
-      </Page>
-    );
-  }
-
+  const v = wclData.views[region];
   const s = v.summary;
   const nplHeat = heatVsAvg(s.npl || 0.01);
   const alertHeat = heatVsAvg(s.alertShare || 0.01);
