@@ -1,46 +1,26 @@
 """
-One RM Analytics: builds EVERY number the One RM pages show, from one dataset only.
+One RM Analytics: calculates EVERY number the One RM pages show, from SQL Server only.
 
-  Source data   : the SQL Server view ONERM_VIEW in scripts/db_settings.py (columns: sql/onerm_view_template.sql).
-                  An Excel file with the same columns still works:
-                      py scripts/build_onerm_data.py --source excel "data/File.xlsx"
-                  City, Region and Branch Type are read from the source itself; no mapping file is used.
-
-  Writes        : frontend/src/features/onerm/data/rmRegionData.ts    region list + dashboard figures
-                  frontend/src/features/onerm/data/rmErData.ts        One RM Analytics Testing (ER) results per branch
-                  frontend/src/features/onerm/data/rmSampleData.ts    Sample tab account list
-                  frontend/public/er-sheets/ER-xx.xlsx   accounts flagged by each ER (Excel source only)
+  Source   : the view ONERM_VIEW in scripts/db_settings.py (columns: sql/onerm_view_template.sql).
+             Region, Area, City and Branch Type are read from the source itself; no mapping file is used.
+  Used by  : the FastAPI app in backend/app/, which sends the result to the pages. Nothing is written to the project.
 
 Rule for this script: no invented numbers. If the dataset does not have a figure, the output says so
-(null / "not in source") and the dashboard shows "Not in data". Thresholds and sampling rules that are
-choices, not data, are listed in RULES below and shown on screen.
+(null / "not in source") and the dashboard shows "Not in data". What is typed in here is a choice, not data:
+REGIONS, STATUS, ER_COLUMNS, ER_AUDIT_PERIOD and SAMPLE_TYPES below.
 
-Usage (npm in the frontend folder, py in the backend folder):
-    npm run data:onerm             (or: py scripts/build_onerm_data.py)
-
-SQL Server: fill in scripts/db_settings.py and test with  python scripts/test_db_connection.py.
-The FastAPI app in backend/app/ calls build_payloads() below, so both use the same calculations.
-
-Needs: pandas and openpyxl  (py -m pip install --user pandas openpyxl)
+Run it to read SQL Server and print the totals, to compare with the database (changes nothing):
+    npm run check:onerm            (in the frontend folder; or, in backend: py scripts/build_onerm_data.py)
 """
-import json
 import sys
 from pathlib import Path
 
 import pandas as pd
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import db_connection as D  # noqa: E402  (pyodbc itself is only imported when connecting)
 import db_settings as S  # noqa: E402
-from excel_finder import find_excel  # noqa: E402
 
-from paths import FEATURES, PUBLIC_DIR  # noqa: E402
-
-SRC = FEATURES / 'onerm' / 'data'
-ER_DIR = PUBLIC_DIR / 'er-sheets'
 
 # Columns the One RM pages read from the dataset
 ONERM_COLUMNS = [
@@ -48,7 +28,7 @@ ONERM_COLUMNS = [
     'Referal', 'Property Agent Name', 'Developer Name', 'Developer Category', 'Product_Description', 'Facility_Purpose',
     'Kolektibilitas', 'Days_Past_Due', 'Original_Balance_Equivalent_IDR', 'Balance_Equivalent_IDR', 'Open_Date',
     'Status', 'System_Date', 'Primary_Secondary', 'Property Type', 'LTV', 'CBP Flag', 'NPL FLAG',
-    'Interest Rate', 'Sales Branch RCS', 'Updated DPD', 'Branch Type', 'City', 'Region',
+    'Interest Rate', 'Sales Branch RCS', 'Updated DPD', 'Branch Type', 'City', 'Area', 'Region',
     # ER result columns
     'Pricing Analytics', 'Product vs Collateral Matrix', 'Minimum Booking Age', 'Takeover Below 100 Mio',
     'Land > 8 Tahun', 'NPWP Used for > 1 CIF', 'Age at Maturity', 'PENDING_DOCUMENT',
@@ -64,7 +44,7 @@ REGIONS = [   # the Region column without its "Region N - " prefix, in this orde
     'Sumatera',
     'Kalimantan, Sulawesi & Indonesia Timur',
 ]
-BRANCH_FIELDS = ['Region', 'City', 'Branch Type']   # one value per branch (checked in prepare)
+BRANCH_FIELDS = ['Region', 'Area', 'City', 'Branch Type']   # one value per branch (checked in prepare)
 STATUS = {1: 'Aktif', 2: 'Lunas'}   # Status codes as given in the Data Dictionary (1 = Active, 2 = Paid Off)
 
 # ER -> the result column in the dataset that holds it. None = the dataset has no column for this ER.
@@ -113,15 +93,6 @@ def sample_pools(df):
 
 # ---------- loading ----------
 
-def load_alert_rules(src):
-    """The 'Alert Rules' sheet of the source, if present: rule text, rows tested and ALERT count per result column."""
-    try:
-        ar = pd.read_excel(src, sheet_name='Alert Rules')
-    except ValueError:
-        return {}
-    ar.columns = [str(c).strip() for c in ar.columns]
-    return rules_from_table(ar)
-
 
 def rules_from_table(ar):
     out = {}
@@ -133,12 +104,6 @@ def rules_from_table(ar):
                     'rowsTested': str(r.get('Rows tested', '')).strip(),
                     'alertCount': str(r.get('ALERT count', '')).strip()}
     return out
-
-
-def load_excel(path=None):
-    src, sheet = find_excel(ONERM_COLUMNS, 'One RM Analytics', path)
-    df = pd.read_excel(src, sheet_name=sheet, dtype={'Account_No': str, 'Branch_Code': str})
-    return df, {'file': src.name, 'sheet': sheet, 'alertRules': load_alert_rules(src)}
 
 
 def load_database():
@@ -154,12 +119,7 @@ def load_database():
             rules = rules_from_table(ar)
     finally:
         conn.close()
-    return df, {'file': f'{S.DATABASE}.{S.ONERM_VIEW}', 'sheet': '-', 'alertRules': rules}
-
-
-def load_source(source=None, path=None):
-    """source: 'excel' | 'database' | None (= DATA_SOURCE in db_settings.py)."""
-    return load_database() if D.pick_source(source) == 'database' else load_excel(path)
+    return df, {'file': f'{S.DATABASE}.{S.ONERM_VIEW}', 'alertRules': rules}
 
 
 def prepare(df):
@@ -180,11 +140,12 @@ def prepare(df):
     unknown = sorted(set(df['Region']) - set(REGIONS))
     if unknown:
         raise SystemExit(f'Unknown region names in the source: {unknown}. Allowed: {REGIONS}')
-    # The pages treat Region, City and Branch Type as properties of the branch
+    # The pages treat Region, Area, City and Branch Type as properties of the branch
     mixed = [c for c in BRANCH_FIELDS if (df.groupby('Branch_Name')[c].nunique(dropna=False) > 1).any()]
     if mixed:
         raise SystemExit(f'Some branches have more than one value of {mixed} in the source.')
     df['City'] = df['City'].fillna('')
+    df['Area'] = df['Area'].fillna('')
     return df
 
 
@@ -219,7 +180,7 @@ def er_results(df, rules):
 
 
 def region_payload(df, ers, meta):
-    """ONERM: region list + dashboard figures (rmRegionData.ts / API /api/onerm/regions)."""
+    """ONERM: region list + dashboard figures (API /api/onerm/regions)."""
     any_flag = None
     for e in ers:
         if e['flag'] is not None:
@@ -242,7 +203,7 @@ def region_payload(df, ers, meta):
             'issues': int(any_flag[allr.index].sum()) if any_flag is not None else None,
         })
     data = {
-        'source': meta['file'], 'sheet': meta['sheet'],
+        'source': meta['file'],
         'systemDate': df['System_Date'].max().strftime('%d %b %Y'),
         'rows': int(len(df)), 'activeRows': int(len(active)),
         'erWithResults': with_results,
@@ -260,85 +221,8 @@ def region_payload(df, ers, meta):
     return data
 
 
-def write_region_js(data, meta):
-    js = (f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]}. Do not edit by hand.\n'
-          '// Every number here is calculated from the dataset; nothing is typed in.\n'
-          "import type { OneRmData } from '../types';\n\n"
-          f'export const ONERM: OneRmData = {json.dumps(data, indent=1, ensure_ascii=False)};\n')
-    (SRC / 'rmRegionData.ts').write_text(js, encoding='utf-8')
-
-
-ER_XLSX_COLS = [
-    ('Region', 22), ('City', 14), ('Branch_Code', 11), ('Branch_Name', 30), ('Account_No', 16), ('Customer_CIF', 13),
-    ('Customer_Name', 20), ('Product_Description', 30), ('Original_Balance_Equivalent_IDR', 18),
-    ('Balance_Equivalent_IDR', 18), ('Open_Date', 12), ('Kolektibilitas', 8),
-]
-HEAD = PatternFill('solid', fgColor='A8232A')
-YELLOW = PatternFill('solid', fgColor='FFF2CC')
-
-
-def write_er_excel(e, df, meta):
-    wb = Workbook()
-    ws = wb.active
-    ws.title = 'Potential Issues'
-    cols = ER_XLSX_COLS + ([(e['column'], 22)] if e['column'] else []) + [('Actual Issue (Y/N)', 12), ('Auditor note', 30)]
-    ws.append([c for c, _ in cols])
-    rows = df[e['flag']] if e['flag'] is not None else df.iloc[0:0]
-    for _, r in rows.iterrows():
-        vals = []
-        for c, _ in cols[:-2]:
-            v = r[c]
-            if c == 'Open_Date':
-                v = v.to_pydatetime()
-            elif c == 'Customer_CIF':
-                v = str(int(v))
-            elif hasattr(v, 'item'):
-                v = v.item()
-            vals.append(v)
-        ws.append(vals + [None, None])
-    for i, (_, w) in enumerate(cols, start=1):
-        ws.column_dimensions[get_column_letter(i)].width = w
-    for c in ws[1]:
-        c.font = Font(name='Arial', bold=True, color='FFFFFF')
-        c.fill = HEAD
-    for row in ws.iter_rows(min_row=2):
-        for c in row:
-            c.font = Font(name='Arial')
-        for c in row[-2:]:
-            c.fill = YELLOW
-    ws.freeze_panes = 'E2'
-    ws.auto_filter.ref = f'A1:{get_column_letter(len(cols))}{max(ws.max_row, 2)}'
-
-    status_text = {
-        'result': f'Read from column "{e["column"]}". Values in the source: '
-                  + ', '.join(f'{k} = {v:,}' for k, v in e['values'].items())
-                  + '. A row is a potential issue when the value is filled and not PASS.',
-        'empty': f'Column "{e["column"]}" exists but is empty (NULL) in every row, so this ER has NO RESULT in the source.',
-        'missing': 'The source has no column for this ER, so it has NO RESULT. A result column is needed in the dataset.',
-    }[e['status']]
-    rd = wb.create_sheet('Read_Me')
-    for k, v in [
-        ('ER', f'{e["id"]} {e["description"]}'),
-        ('Source', f'{meta["file"]} (sheet "{meta["sheet"]}")'),
-        ('Result', status_text),
-        ('Rule (from the source file)', e['rule'] or 'No rule given in the source file'),
-        ('Rows tested (per the source file)', e['rowsTested'] or '-'),
-        ('Accounts in this file', f'{len(rows):,}' if e['status'] == 'result' else 'None (no result in the source)'),
-        ('Region / City', 'From the Region and City columns of the source.'),
-    ]:
-        rd.append([k, v])
-    rd.column_dimensions['A'].width = 22
-    rd.column_dimensions['B'].width = 110
-    for row in rd.iter_rows():
-        row[0].font = Font(name='Arial', bold=True)
-        row[1].font = Font(name='Arial')
-        row[1].alignment = Alignment(wrap_text=True, vertical='top')
-    wb.active = 0
-    wb.save(ER_DIR / f'{e["id"]}.xlsx')
-
-
 def er_payload(df, ers, meta):
-    """One RM Analytics Testing data (rmErData.ts / API /api/onerm/er)."""
+    """One RM Analytics Testing data (API /api/onerm/er)."""
     branches = {}
     for r in REGIONS:
         names = sorted(df.loc[df['Region'] == r, 'Branch_Name'].unique())
@@ -350,38 +234,16 @@ def er_payload(df, ers, meta):
     er_list = []
     for e in ers:
         er_list.append({'id': e['id'], 'product': 'Mortgage', 'description': e['description'], 'column': e['column'],
-                        'status': e['status'], 'values': e['values'], 'rule': e['rule'], 'rowsTested': e['rowsTested'],
-                        'file': f'{e["id"]}.xlsx'})
+                        'status': e['status'], 'values': e['values'], 'rule': e['rule'], 'rowsTested': e['rowsTested']})
     return {
-        'ER_SOURCE': {'source': meta['file'], 'sheet': meta['sheet'], 'rows': int(len(df))},
+        'ER_SOURCE': {'source': meta['file'], 'rows': int(len(df))},
         'ER_AUDIT_PERIOD': ER_AUDIT_PERIOD, 'ER_LIST': er_list, 'ER_PRODUCTS': ['Mortgage'],
         'ER_BRANCHES': branches, 'ER_POTENTIAL': potential,
     }
 
 
-def write_er_js(df, ers, meta, p):
-    if meta['sheet'] != '-':   # not for SQL: files in public/ can be downloaded by anyone who opens the site
-        ER_DIR.mkdir(parents=True, exist_ok=True)
-        for e in ers:
-            write_er_excel(e, df, meta)
-    js = (
-        f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]}. Do not edit by hand.\n'
-        '// ER_POTENTIAL[branch][ER] = accounts whose ER result column is filled and not PASS;\n'
-        '// null = the source has no result for that ER (column missing or empty).\n'
-        "import type { ErBranches, ErDef, ErPotential, ErSource } from '../types';\n\n"
-        f'export const ER_SOURCE: ErSource = {json.dumps(p["ER_SOURCE"])};\n'
-        f'export const ER_AUDIT_PERIOD = {json.dumps(p["ER_AUDIT_PERIOD"])};\n'
-        f'export const ER_LIST: ErDef[] = {json.dumps(p["ER_LIST"], indent=1, ensure_ascii=False)};\n'
-        "export const ER_PRODUCTS: string[] = ['Mortgage'];\n"
-        f'export const ER_BRANCHES: ErBranches = {json.dumps(p["ER_BRANCHES"], indent=1, ensure_ascii=False)};\n'
-        'export const ER_REGIONS = Object.keys(ER_BRANCHES);\n'
-        f'export const ER_POTENTIAL: ErPotential = {json.dumps(p["ER_POTENTIAL"], ensure_ascii=False)};\n'
-    )
-    (SRC / 'rmErData.ts').write_text(js, encoding='utf-8')
-
-
 def sample_payload(df, meta, ers):
-    """Account rows for the Sample and Auditee Profile tabs (rmSampleData.ts / API /api/onerm/accounts)."""
+    """Account rows for the Sample and Auditee Profile tabs (API /api/onerm/accounts)."""
     pools = sample_pools(df)
     df = df.copy()
     df['_mask'] = 0
@@ -397,10 +259,11 @@ def sample_payload(df, meta, ers):
         values = sorted(series.dropna().astype(str).unique())
         return values, {v: i for i, v in enumerate(values)}
 
-    binfo = (df[['Branch_Name', 'Branch_Code', 'Region', 'City']].drop_duplicates('Branch_Name')
+    binfo = (df[['Branch_Name', 'Branch_Code', 'Region', 'Area', 'City']].drop_duplicates('Branch_Name')
              .assign(_r=lambda x: x['Region'].map({r: i for i, r in enumerate(REGIONS)}))
              .sort_values(['_r', 'Branch_Name']))
-    branches = [{'name': b, 'code': c, 'region': r, 'city': ci} for b, c, r, ci in binfo[['Branch_Name', 'Branch_Code', 'Region', 'City']].values]
+    branches = [{'name': b, 'code': c, 'region': r, 'area': ar, 'city': ci}
+                for b, c, r, ar, ci in binfo[['Branch_Name', 'Branch_Code', 'Region', 'Area', 'City']].values]
     b_ix = {b['name']: i for i, b in enumerate(branches)}
     lists = {}
     ix = {}
@@ -451,21 +314,9 @@ def sample_payload(df, meta, ers):
     return {'SAMPLE_META': meta_js, 'SAMPLE_ROWS': rows}, counts
 
 
-def write_sample_js(p, meta):
-    meta_js, rows = p['SAMPLE_META'], p['SAMPLE_ROWS']
-    js = (
-        f'// GENERATED by scripts/build_onerm_data.py from {meta["file"]}. Do not edit by hand.\n'
-        '// Rows store positions in the lists in SAMPLE_META (-1 = empty in the source); see SampleTab.tsx.\n'
-        "import type { SampleMeta, SampleRow } from '../types';\n\n"
-        f'export const SAMPLE_META: SampleMeta = {json.dumps(meta_js, ensure_ascii=False)};\n\n'
-        'export const SAMPLE_ROWS: SampleRow[] = [\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in rows) + '\n];\n'
-    )
-    (SRC / 'rmSampleData.ts').write_text(js, encoding='utf-8')
-
-
-def build_payloads(source=None, path=None):
-    """Everything the One RM pages show, as plain dicts. Used by main() below and by the FastAPI app (backend/app/services.py)."""
-    df, meta = load_source(source, path)
+def build_payloads():
+    """Everything the One RM pages show, as plain dicts. Used by main() below and by the FastAPI app (app/onerm/service.py)."""
+    df, meta = load_database()
     df = prepare(df)
     ers = er_results(df, meta['alertRules'])
     sample, pools = sample_payload(df, meta, ers)
@@ -474,12 +325,8 @@ def build_payloads(source=None, path=None):
 
 
 def main():
-    source, args = D.cli_args()
-    p = build_payloads(source, args[0] if args else None)
-    df, ers, meta, pools = p['df'], p['ers'], p['meta'], p['pools']
-    write_region_js(p['regions'], meta)
-    write_er_js(df, ers, meta, p['er'])
-    write_sample_js(p['accounts'], meta)
+    p = build_payloads()
+    df, ers, pools = p['df'], p['ers'], p['pools']
     print(f'One RM: {len(df):,} rows ({(df["Status"] == 1).sum():,} active), {df["Branch_Code"].nunique()} branches')
     for e in ers:
         n = int(e['flag'].sum()) if e['flag'] is not None else None

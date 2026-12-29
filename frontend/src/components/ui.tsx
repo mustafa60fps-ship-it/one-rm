@@ -31,7 +31,6 @@ export function Page({ title, subtitle, backLabel, onBack, children }: {
           )}
         </div>
         {children}
-        <p className="footnote">Connected to the Analytics API</p>
       </div>
     </div>
   );
@@ -39,8 +38,8 @@ export function Page({ title, subtitle, backLabel, onBack, children }: {
 
 /* ---------- API loading / error notice ---------- */
 
-export function ApiNotice({ loading, error, onRetry, source, sourceMode }: {
-  loading?: boolean; error?: string | null; onRetry?: () => void; source?: string; sourceMode?: string;
+export function ApiNotice({ loading, error, onRetry, source }: {
+  loading?: boolean; error?: string | null; onRetry?: () => void; source?: string;
 }) {
   if (error) {
     return (
@@ -62,7 +61,7 @@ export function ApiNotice({ loading, error, onRetry, source, sourceMode }: {
   if (source) {
     return (
       <div className="api-source-pill">
-        Source: <strong>{source}</strong> ({sourceMode === 'sqlserver' ? 'SQL Server' : sourceMode === 'db' ? 'PostgreSQL / DB' : 'Excel'})
+        Source: <strong>{source}</strong> (SQL Server)
       </div>
     );
   }

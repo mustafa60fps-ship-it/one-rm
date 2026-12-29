@@ -1,5 +1,5 @@
 """
-Checks the SQL Server connection step by step, before any dashboard file is rebuilt. Read-only: it only runs SELECTs.
+Checks the SQL Server connection step by step, before the API is started. Read-only: it only runs SELECTs.
 
     python scripts/test_db_connection.py
 
@@ -110,7 +110,7 @@ def main():
             ok = False
     conn.close()
 
-    print('\nRESULT:', 'all good. Now run build_onerm_data.py (One RM) and start the API (Mortgage)'
+    print('\nRESULT:', 'all good. Now start the API:  python -m uvicorn app.main:app --port 8000'
           if ok else 'fix the items above, then run this test again')
     return 0 if ok else 1
 

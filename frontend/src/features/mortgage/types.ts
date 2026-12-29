@@ -30,7 +30,6 @@ export interface KprView {
 export interface KprData {
   asOf: string;
   source: string;
-  sourceMode: string;
   regions: string[];
   views: Record<string, KprView>;
 }

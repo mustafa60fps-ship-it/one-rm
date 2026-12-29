@@ -1,13 +1,10 @@
 // One RM Analytics: "Summary" tab = what the Auditee Profile and ER Testing tabs say, in one place:
 // one band per tab (headline figures, one chart, one list).
-// Same data and rules as those tabs (accounts.ts, data/rmErData.ts); Actual Issue entries are read from this
+// Same data and rules as those tabs (data.ts); Actual Issue entries are read from this
 // browser's storage, where the ER Testing tab saves them.
 import type { ReactNode } from 'react';
 import { COLORS } from '../../components/ui';
-import { ACCOUNTS, BRANCH_TYPES, type Account } from './accounts';
-import { SAMPLE_META as M } from './data/rmSampleData';
-import { ER_AUDIT_PERIOD, ER_BRANCHES, ER_LIST } from './data/rmErData';
-import { ONERM } from './data/rmRegionData';
+import { ACCOUNTS, BRANCH_TYPES, ER_AUDIT_PERIOD, ER_BRANCHES, ER_LIST, ONERM, SAMPLE_META as M, type Account } from './data';
 import { loadActuals, erTotals, type Actuals } from './ErBreakdown';
 
 type SummaryTab = 'profile' | 'er';

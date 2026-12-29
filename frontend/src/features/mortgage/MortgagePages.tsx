@@ -4,11 +4,10 @@ import type { Go, ScreenId, ScreenProps } from '../../types/navigation';
 import type { Heat } from '../../lib/format';
 import { Page, KpiRow, ApiNotice } from '../../components/ui';
 import {
-  Section, SubPanel, SampleTag, NotInData, PageTabs, RegionSelect, StackedBar, VBars, TrackBars, DataTable, RollMatrix,
+  Section, SubPanel, NotInData, PageTabs, RegionSelect, StackedBar, VBars, TrackBars, DataTable, RollMatrix,
 } from '../../components/charts';
 import { rp, pct, num, heatVsAvg } from '../../lib/format';
 import { useApiData } from '../../lib/api';
-import { plSample } from './data/sampleData';
 import type { KprData } from './types';
 import { ExportButton, MortgageBulletin } from '../bulletin/Bulletin';
 
@@ -85,7 +84,7 @@ export function KprAudit({ go, kprRegion, setKprRegion }: ScreenProps) {
       onBack={() => go('products')}
     >
       <KprHeader go={go} active="kprAudit" kprData={kprData} kprRegion={activeRegion} setKprRegion={setKprRegion} />
-      <ApiNotice source={kprData.source} sourceMode={kprData.sourceMode} />
+      <ApiNotice source={kprData.source} />
 
       <Section n={1} title="Portfolio summary">
         <KpiRow
@@ -264,7 +263,7 @@ export function KprCollection({ go, kprRegion, setKprRegion }: ScreenProps) {
       onBack={() => go('products')}
     >
       <KprHeader go={go} active="kprCollection" kprData={kprData} kprRegion={activeRegion} setKprRegion={setKprRegion} />
-      <ApiNotice source={kprData.source} sourceMode={kprData.sourceMode} />
+      <ApiNotice source={kprData.source} />
 
       <Section n={1} title="Collection summary">
         <KpiRow
@@ -358,20 +357,29 @@ export function KprCollection({ go, kprRegion, setKprRegion }: ScreenProps) {
 /* ================= Personal Loan audit dashboard ================= */
 
 export function PersonalLoanAudit({ go }: { go: Go }) {
-  const d = plSample;
-  const plNpl = 3.92;
+  // Not connected yet: the API has no Personal Loan endpoint (see NOT_CONNECTED in app/App.tsx)
+  const { data: d, loading, error, reload } = useApiData('/api/v1/pl/dashboard/');
+  if (!d) {
+    return (
+      <Page
+        title="Personal Loan Portfolio: audit dashboard"
+        subtitle="Personal loan portfolio"
+        backLabel="Back to product selection"
+        onBack={() => go('products')}
+      >
+        <ApiNotice loading={loading} error={error} onRetry={reload} />
+      </Page>
+    );
+  }
+
+  const plNpl = d.npl;
   return (
     <Page
       title="Personal Loan Portfolio: audit dashboard"
-      subtitle="Position: Oct 2026"
+      subtitle={`Position: ${d.asOf} • Source: ${d.source}`}
       backLabel="Back to product selection"
       onBack={() => go('products')}
     >
-      <div className="sample-banner">
-        <SampleTag text="Sample data" /> No Personal Loan extract is connected yet. All figures on this page are
-        illustrative, copied from the reference design.
-      </div>
-
       <Section n={1} title="Portfolio summary">
         <KpiRow items={d.summary} />
         <SubPanel title="Outstanding last 12 months (Rp T)">
@@ -382,7 +390,7 @@ export function PersonalLoanAudit({ go }: { go: Go }) {
       <Section n={2} title="Asset quality: NPL, DPD, AQT">
         <div className="grid-1-1">
           <SubPanel title="Collectibility distribution (% outstanding)">
-            <StackedBar segments={d.quality.map((q, i) => ({ ...q, color: [KOL_COLORS[0], KOL_COLORS[1], KOL_COLORS[2], KOL_COLORS[4]][i] }))} />
+            <StackedBar segments={d.quality.map((q: any, i: number) => ({ ...q, color: [KOL_COLORS[0], KOL_COLORS[1], KOL_COLORS[2], KOL_COLORS[4]][i] }))} />
             <h4 className="mini-title">NPL per origination vintage</h4>
             <TrackBars
               items={d.vintage}
@@ -412,7 +420,7 @@ export function PersonalLoanAudit({ go }: { go: Go }) {
         />
         <div className="grid-1-1">
           <SubPanel title="Debtor income segment (share OS)">
-            <TrackBars items={d.income.map((x) => ({ ...x, color: 'slate' }))} max={50} format={(x) => pct(x, 0)} />
+            <TrackBars items={d.income.map((x: any) => ({ ...x, color: 'slate' }))} max={50} format={(x) => pct(x, 0)} />
           </SubPanel>
           <SubPanel title="DBR ratio at contract signing and NPL">
             <DataTable
@@ -439,10 +447,6 @@ export function PersonalLoanAudit({ go }: { go: Go }) {
             { key: 'worst', label: 'Area with highest NPL' },
           ]}
         />
-        <p className="sub-footnote">
-          Reference regions converted to the 6 CA Platform regions (Jawa Barat + Jawa Tengah-DIY, Kalimantan + Sulawesi-Timur
-          combined, weighted by OS). The reference has no Syariah figures.
-        </p>
       </Section>
 
       <div className="grid-1-1">
@@ -484,7 +488,7 @@ export function PersonalLoanAudit({ go }: { go: Go }) {
           <div>
             <SubPanel title="Monthly booking vs target (Rp T). Yellow line = target.">
               <VBars
-                items={d.monthlyBooking.map((m) => ({
+                items={d.monthlyBooking.map((m: any) => ({
                   ...m,
                   compare: d.monthlyTargetT,
                   color: m.value >= d.monthlyTargetT ? '#7cc576' : '#c9c3dc',
@@ -497,7 +501,7 @@ export function PersonalLoanAudit({ go }: { go: Go }) {
             </SubPanel>
             <SubPanel title="Application funnel (this month)">
               <TrackBars
-                items={d.funnel.map((f, i) => ({ ...f, color: i === d.funnel.length - 1 ? 'green' : 'slate' }))}
+                items={d.funnel.map((f: any, i: number) => ({ ...f, color: i === d.funnel.length - 1 ? 'green' : 'slate' }))}
                 max={d.funnel[0].value}
                 format={(x) => num(x)}
               />

@@ -1,5 +1,5 @@
 // Consumer Lending: Wealth Credit Line audit dashboard.
-// Data: fetched from the backend /api/v1/wcl/dashboard/.
+// Data: /api/v1/wcl/dashboard/. Not connected yet: the API has no such endpoint (see NOT_CONNECTED in app/App.tsx).
 import { useState, type ReactNode } from 'react';
 import type { Go } from '../../types/navigation';
 import { Page, KpiRow, ApiNotice } from '../../components/ui';

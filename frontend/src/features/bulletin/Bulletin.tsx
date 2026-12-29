@@ -4,8 +4,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { KprData, KprView } from '../mortgage/types';
-import { ONERM } from '../onerm/data/rmRegionData';
-import { ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_SOURCE } from '../onerm/data/rmErData';
+import { ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_SOURCE, ONERM } from '../onerm/data';
 import { rp, pct, num } from '../../lib/format';
 import { summaryFigures, rp as rpJt } from '../onerm/Summary';
 import type { ErDef, OneRmRegion } from '../onerm/types';
@@ -296,7 +295,7 @@ function mortgageMethod(kprData: KprData, v: KprView, scope: string): Method {
       `Red marker on a finding: highest NPL more than 15% above average; DPD 30+ of 5% or more; re-default of 10% or more; early arrears of 5% or more; or secondary property NPL more than 15% above primary.`,
       `Long lists show the top ${MAX_ROWS} rows by NPL; the subtitle says how many there are in total.`,
       'Money: Rp B = billion, Rp T = trillion (1 T = 1,000 B), rounded to one or two decimals. Percentages are rounded, so parts may not add up to exactly 100%.',
-      'These thresholds are set for this dashboard mock-up. They are not bank policy and should be confirmed before the bulletin is used.',
+      'These thresholds are chosen for this dashboard. They are not bank policy and should be confirmed before the bulletin is used.',
     ],
     footerLines: [`Source: ${kprData.source}`, 'Summary figures only'],
   };

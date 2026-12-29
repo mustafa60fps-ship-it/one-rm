@@ -6,7 +6,6 @@ Needs pyodbc (included in Anaconda; check with:  python -c "import pyodbc")
 and an "ODBC Driver 17/18 for SQL Server" on the laptop (usually installed with SQL Server Management Studio).
 """
 import re
-import sys
 import warnings
 from decimal import Decimal
 
@@ -75,7 +74,7 @@ def read_view(conn, view, top=None):
 
 def normalize_db_types(df, text_columns, numeric_columns):
     """SQL Server returns DECIMAL/NUMERIC columns as Python Decimal objects; turn them into plain numbers,
-    and keep the ID columns as text (same types as the Excel read)."""
+    and keep the ID columns as text."""
     for c in text_columns:
         df[c] = df[c].map(lambda v: v if v is None or isinstance(v, str) else
                           (str(int(v)) if isinstance(v, (int, Decimal)) or float(v).is_integer() else str(v)))
@@ -92,33 +91,12 @@ def normalize_db_types(df, text_columns, numeric_columns):
 
 
 def read_accounts(conn, view, required, text_columns, numeric_columns):
-    """One account view, checked and with the same types as the Excel read."""
+    """One account view, checked and with plain Python types."""
     df = read_view(conn, view)
     df.columns = [str(c).strip() for c in df.columns]
     missing = [c for c in required if c not in df.columns]
     if missing:
         raise SystemExit(f'Missing columns in {view}: {missing}')
     if df.empty:
-        raise SystemExit(f'{view} returned no rows, so nothing was rebuilt.')
+        raise SystemExit(f'{view} returned no rows, so there is nothing to show.')
     return normalize_db_types(df, text_columns, numeric_columns)
-
-
-def pick_source(source=None):
-    """source: 'excel' | 'database' | None (= DATA_SOURCE in db_settings.py)."""
-    source = source or S.DATA_SOURCE
-    if source not in ('excel', 'database'):
-        raise SystemExit(f"DATA_SOURCE must be 'excel' or 'database', got {source!r}")
-    return source
-
-
-def cli_args():
-    """(--source excel|database, the other arguments) from the command line."""
-    args = sys.argv[1:]
-    source = None
-    if '--source' in args:
-        i = args.index('--source')
-        source = args[i + 1] if i + 1 < len(args) else ''
-        if not source:
-            raise SystemExit("--source needs 'excel' or 'database'")
-        args = args[:i] + args[i + 2:]
-    return source, args

@@ -6,13 +6,13 @@ Dashboard audit: **CA Platform (ER Dashboard)**, **One RM Analytics**, dan **Con
 
 ```
 my-app/
-├── backend/    FastAPI (Python): API, skrip pembuat data, file Excel sumber  → backend/README.md
+├── backend/    FastAPI (Python): API yang membaca SQL Server  → backend/README.md
 ├── frontend/   React + TypeScript (Vite)
 └── docs/       SQL_CONNECTION.md: menghubungkan One RM dan Mortgage ke SQL Server
 ```
 
 > **One RM Analytics dan Mortgage tidak berisi data** sampai SQL Server terhubung: lihat `docs/SQL_CONNECTION.md`.
-> Halaman lain masih memakai data dummy.
+> ER Dashboard, Personal Loan, dan Wealth Credit Line menampilkan "Not Connected Yet". Tidak ada data Excel atau dummy di repo ini.
 
 ## Menjalankan (lokal)
 
@@ -51,7 +51,7 @@ frontend/src/
 └── types/              tipe bersama (navigation.ts)
 ```
 
-File di `features/*/data/` **dibuat otomatis** oleh skrip Python di `backend/scripts/`; jangan diedit manual.
+Semua angka dibaca dari SQL Server lewat API; tidak ada file data di frontend (`test/*.json` hanya baris buatan untuk test).
 
 ## Perintah frontend (di folder `frontend`)
 
@@ -62,7 +62,7 @@ File di `features/*/data/` **dibuat otomatis** oleh skrip Python di `backend/scr
 | `npm test` | Vitest |
 | `npm run lint` | oxlint |
 | `npm run api` | menjalankan backend FastAPI (sama dengan perintah di atas) |
-| `npm run data` | membuat ulang file data: `data:wcl` (Excel) dan `data:onerm` (SQL Server). Mortgage dibaca langsung lewat API |
+| `npm run check:onerm` | membaca One RM dari SQL Server dan mencetak totalnya untuk dicocokkan (tidak mengubah apa pun) |
 | `npm run db:test` | cek koneksi SQL Server (One RM dan Mortgage) |
 
 Alamat API untuk build server: set `VITE_API_BASE_URL` di `frontend/.env.local` (kosong = alamat yang sama dengan dashboard).

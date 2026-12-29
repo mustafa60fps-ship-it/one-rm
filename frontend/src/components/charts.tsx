@@ -11,15 +11,14 @@ export interface ChartItem { label: string; value: number; color?: string; textC
 
 /* ---------- Section frame ---------- */
 
-export function Section({ n, title, sample, tag, children }: {
-  n?: ReactNode; title: ReactNode; sample?: boolean | string; tag?: ReactNode; children?: ReactNode;
+export function Section({ n, title, tag, children }: {
+  n?: ReactNode; title: ReactNode; tag?: ReactNode; children?: ReactNode;
 }) {
   return (
     <section className="audit-section">
       <h2 className="audit-section-title">
         {n != null && `${n}. `}{title}
         {tag && <span className="section-tag">{tag}</span>}
-        {sample && <SampleTag text={sample === true ? undefined : sample} />}
       </h2>
       {children}
     </section>
@@ -31,23 +30,13 @@ export function NotInData({ needs }: { needs: string }) {
   return <p className="panel-sub">Not in data. Needs {needs}.</p>;
 }
 
-// Marks figures that do not come from the data extract yet.
-export function SampleTag({ text = 'Sample data' }: { text?: string }) {
-  return (
-    <span className="sample-tag" title="Not in the current data extract. Illustrative figures from the reference design.">
-      {text}
-    </span>
-  );
-}
-
-export function SubPanel({ title, subtitle, sample, children, footnote }: {
-  title: ReactNode; subtitle?: ReactNode; sample?: boolean; children?: ReactNode; footnote?: ReactNode;
+export function SubPanel({ title, subtitle, children, footnote }: {
+  title: ReactNode; subtitle?: ReactNode; children?: ReactNode; footnote?: ReactNode;
 }) {
   return (
     <div className="sub-panel">
       <div className="sub-panel-head">
         <h3>{title}</h3>
-        {sample && <SampleTag />}
       </div>
       {subtitle && <p className="panel-sub">{subtitle}</p>}
       {children}

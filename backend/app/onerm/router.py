@@ -1,11 +1,11 @@
 """
-One RM Analytics endpoints (read-only). Each returns the same shape as the matching generated file in
-frontend/src/features/onerm/data/:
-    GET  /api/onerm/regions           = ONERM          (rmRegionData.ts)
-    GET  /api/onerm/er                = ER_* constants (rmErData.ts)
+One RM Analytics endpoints (read-only). The pages read them in
+frontend/src/features/onerm/data.ts:
+    GET  /api/onerm/regions           = ONERM          
+    GET  /api/onerm/er                = ER_* constants 
     GET  /api/onerm/accounts[?region=Jakarta]
-                                      = SAMPLE_META + SAMPLE_ROWS (rmSampleData.ts), optionally one region only
-    POST /api/onerm/refresh           read Excel / SQL Server again now (instead of waiting for the cache)
+                                      = SAMPLE_META + SAMPLE_ROWS, optionally one region only
+    POST /api/onerm/refresh           read SQL Server again now (instead of waiting for the cache)
 """
 from fastapi import APIRouter, HTTPException
 
@@ -15,7 +15,7 @@ router = APIRouter(prefix='/api/onerm', tags=['one rm'])
 
 
 def _load(refresh=False):
-    """A failed Excel / database read becomes a clear 503 message instead of a stack trace."""
+    """A failed database read becomes a clear 503 message instead of a stack trace."""
     try:
         return service.get_data(refresh)
     except (Exception, SystemExit) as e:  # noqa: BLE001  SystemExit = the build script's own error messages

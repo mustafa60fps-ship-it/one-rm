@@ -1,14 +1,11 @@
 // One RM Analytics: "Auditee Profile" tab.
 // Sections: Sharia vs Conventional, Property Breakdown, CIF Breakdown, Condition Breakdown, Sales Performance,
 // Booking Trend (As of), Monthly Booking Trend. Every figure is calculated from the One RM dataset
-// (accounts.ts <- data/rmSampleData.ts <- backend/scripts/build_onerm_data.py).
+// (data.ts <- API <- backend/scripts/build_onerm_data.py <- SQL Server).
 // Amounts are shown in Rp Mio (million). Anything the dataset does not have is shown as "Not in data".
 import { useMemo, useState, type ReactNode } from 'react';
-import { SAMPLE_META } from './data/rmSampleData';
-import { ACCOUNTS, PRODUCTS, BRANCH_TYPES, type Account } from './accounts';
-import { ONERM } from './data/rmRegionData';
+import { ACCOUNTS, BRANCH_TYPES, ONERM, PRODUCTS, SAMPLE_META as M, type Account } from './data';
 
-const M = SAMPLE_META;
 const PLAFOND = '#9b2a24';
 const OUTSTANDING = '#b9b4ae';
 const NPL_OS = '#e0675f';
@@ -460,10 +457,12 @@ const countTip: Tip = (g, _s, v) => `${g.label}: ${num(v)} account${v === 1 ? ''
 
 /* ---------- the tab ---------- */
 
-export function AuditeeProfile({ region }: { region: string }) {
-  const wholeBank = region === 'All areas';
-  const scope = wholeBank ? 'All areas' : region;
-  const inArea = useMemo(() => ACCOUNTS.filter((a) => wholeBank || a.region === region), [region, wholeBank]);
+export function AuditeeProfile({ region, area = 'All areas' }: { region: string; area?: string }) {
+  const scope = area !== 'All areas' ? area : region;
+  const inArea = useMemo(
+    () => ACCOUNTS.filter((a) => (region === 'All areas' || a.region === region) && (area === 'All areas' || a.area === area)),
+    [region, area],
+  );
   const cityOptions = useMemo(() => [...new Set(inArea.map((a) => a.city).filter(Boolean))].sort(), [inArea]);
 
   const fType = useFilters(true);
@@ -819,7 +818,7 @@ export function AuditeeProfile({ region }: { region: string }) {
       </Card>
 
       <p className="rmer-foot">
-        Source: {M.source} (amounts in Rp Mio, rounded). Region, City and Branch Type are columns of the source.
+        Source: {M.source} (amounts in Rp Mio, rounded). Region, Area, City and Branch Type are columns of the source.
         Sharia / Conventional from the source column "Branch Type".
       </p>
     </section>

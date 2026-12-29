@@ -27,8 +27,8 @@ MIO = 1_000_000
 
 
 def onerm_rows():
-    jkt = ('1', 'Jakarta - Test', 'Conventional', 'Jakarta', 'Region 1 - Jakarta')
-    mdn = ('2', 'Medan - Test', 'Sharia', 'Medan', 'Region 5 - Sumatera')
+    jkt = ('1', 'Jakarta - Test', 'Conventional', 'Jakarta', 'Region 1 - Jakarta', 'Jakarta Area I')
+    mdn = ('2', 'Medan - Test', 'Sharia', 'Medan', 'Region 5 - Sumatera', 'Sumatera Area I')
     rows = []
     for n, (cif, br, status, kol, dpd, npl, plafond, os_, opened, er) in enumerate([
         (1, jkt, 1, 1, 0, 0, 500, 400, date(2025, 10, 5), {'Pricing Analytics': 'ALERT - test'}),
@@ -41,7 +41,7 @@ def onerm_rows():
         row = dict.fromkeys(B.ONERM_COLUMNS)
         row.update({
             'Account_No': f'ACC{n:03}', 'Customer_CIF': Dec(cif), 'Customer_Name': f'Test {cif}'.ljust(20),
-            'Branch_Code': br[0], 'Branch_Name': br[1], 'Branch Type': br[2], 'City': br[3], 'Region': br[4],
+            'Branch_Code': br[0], 'Branch_Name': br[1], 'Branch Type': br[2], 'City': br[3], 'Region': br[4], 'Area': br[5],
             'Sales RCS': f'S{n} - Test', 'Parking Branch RCS': f'{br[0].zfill(5)} - {br[1]}', 'Referal': '7 - DEVELOPER',
             'Developer Name': 'PT Test', 'Developer Category': 'Developer Tier 1', 'Product_Description': 'Housing IDR',
             'Facility_Purpose': 'Pembelian Ruko', 'Kolektibilitas': f'{kol} ', 'Days_Past_Due': Dec(dpd),
@@ -82,8 +82,8 @@ def mortgage_rows():
 def from_sql(fn, df):
     """Run fn as if the view returned df."""
     with mock.patch.object(D, 'connect', return_value=mock.Mock()), mock.patch.object(D, 'read_view', return_value=df), \
-            mock.patch.dict(loader._SQL_CACHE, {'at': 0.0, 'df': None}), mock.patch.object(config, 'DATA_SOURCE', 'sqlserver'), \
-            mock.patch.multiple(S, DATA_SOURCE='database', DATABASE='TestDB', ONERM_VIEW='dbo.vw_OneRM',
+            mock.patch.dict(loader._SQL_CACHE, {'at': 0.0, 'df': None}), \
+            mock.patch.multiple(S, DATABASE='TestDB', ONERM_VIEW='dbo.vw_OneRM',
                                 MORTGAGE_VIEW='dbo.vw_Mortgage', ALERT_RULES_VIEW=None):
         return fn()
 
@@ -103,6 +103,7 @@ def test_onerm():
     assert p['regions']['source'] == 'TestDB.dbo.vw_OneRM'
     assert p['er']['ER_POTENTIAL']['Medan - Test']['ER-03'] == 1
     assert p['accounts']['SAMPLE_META']['lists']['name'][0] == 'Test 1'   # char padding removed
+    assert [b['area'] for b in p['accounts']['SAMPLE_META']['branches']] == ['Jakarta Area I', 'Sumatera Area I']
     lists = p['accounts']['SAMPLE_META']['lists']   # agent and developer names stay apart
     assert (lists['agent'], lists['developer']) == (['Agent Test'], ['PT Test'])
 
@@ -112,7 +113,7 @@ def test_mortgage():
     s = p['views']['All regions']['audit']['summary']
     assert (s['osB'], s['accounts'], s['npl'], s['plafonB']) == (4.0, 3, 25.0, 6.5)
     assert p['views']['All regions']['collection']['restructuring']['accounts'] == 1
-    assert (p['source'], p['sourceMode']) == ('TestDB.dbo.vw_Mortgage', 'sqlserver')
+    assert p['source'] == 'TestDB.dbo.vw_Mortgage'
     assert from_sql(lambda: build_rm_performance(min_accounts=1), mortgage_rows())['areas']['All areas'][0]['accounts'] == 4
     assert from_sql(build_consumer_lending_overview, mortgage_rows())['products'][0]['share'] == '3 open accounts'
 
@@ -133,9 +134,7 @@ def test_problems_are_reported(build, rows):
         from_sql(build, rows.drop(columns='Kolektibilitas'))
 
 
-def test_no_settings_means_no_data_and_no_fallback(monkeypatch):
-    monkeypatch.setattr(config, 'DATA_SOURCE', 'sqlserver')
-    monkeypatch.setattr(S, 'DATA_SOURCE', 'database')
+def test_no_settings_means_no_data(monkeypatch):
     monkeypatch.setattr(S, 'SERVER', '<TODO server name>')
     monkeypatch.setitem(loader._SQL_CACHE, 'df', None)
     with pytest.raises(SystemExit, match='Fill in SERVER'):
@@ -145,6 +144,7 @@ def test_no_settings_means_no_data_and_no_fallback(monkeypatch):
     overview = build_consumer_lending_overview()      # the other products must stay reachable
     assert 'Fill in SERVER' in overview['detail']
     assert [p['target'] for p in overview['products']] == ['kprAudit', 'wclAudit', 'plAudit', None]
+    assert {p['value'] for p in overview['products'][1:]} == {'Not Connected Yet'}
 
 
 def test_frontend_test_data_is_current():

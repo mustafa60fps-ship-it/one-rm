@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { Go, ScreenId, ScreenProps } from '../types/navigation';
 import type { Overview } from '../features/home/types';
 import './App.css';
@@ -16,7 +16,7 @@ import {
   Page, FilterChips, KpiRow, Panel, HBars, Donut, ActionList, Icon, ApiNotice, COLORS,
 } from '../components/ui';
 import { modules } from '../features/home/data';
-import { ONERM } from '../features/onerm/data/rmRegionData';
+import { ONERM, SAMPLE_META, loadOneRm } from '../features/onerm/data';
 
 /* Screen 1: Main menu */
 function MainMenu({ go }: { go: Go }) {
@@ -47,21 +47,21 @@ function MainMenu({ go }: { go: Go }) {
 /* Screen 2: CA Platform is the ER dashboard (features/er/ErDashboard.tsx) */
 
 /* Screen 3: One RM Analytics
-   Every One RM number comes from the One RM dataset via backend/scripts/build_onerm_data.py (features/onerm/data/rmRegionData.ts).
+   Every One RM number comes from SQL Server through the API (features/onerm/data.ts).
    Figures the dataset does not have are shown as "Not in data", never typed in. */
 
 const rpB = (b: number) => (b >= 1000 ? `Rp ${(b / 1000).toFixed(2)} T` : `Rp ${b.toFixed(1)} B`);
-const RM_AREAS = ['All areas', ...ONERM.regions.map((r) => r.name)];
-const RM_TOTAL = {
+const rmAreas = () => ['All areas', ...ONERM.regions.map((r) => r.name)];
+const rmTotal = () => ({
   name: 'All areas',
   branches: ONERM.regions.reduce((s, r) => s + r.branches, 0),
   accounts: ONERM.regions.reduce((s, r) => s + r.accounts, 0),
   plafondB: ONERM.regions.reduce((s, r) => s + r.plafondB, 0),
   outstandingB: ONERM.regions.reduce((s, r) => s + r.outstandingB, 0),
   issues: ONERM.regions.reduce((s, r) => s + (r.issues || 0), 0),
-};
+});
 type OneRmRegion = (typeof ONERM.regions)[number];
-const rmFigures = (area: string): Omit<OneRmRegion, 'issues'> & { issues: number | null } => (area === 'All areas' ? RM_TOTAL : ONERM.regions.find((r) => r.name === area) || RM_TOTAL);
+const rmFigures = (area: string): Omit<OneRmRegion, 'issues'> & { issues: number | null } => (area !== 'All areas' && ONERM.regions.find((r) => r.name === area)) || rmTotal();
 
 function SourceNote() {
   return (
@@ -112,6 +112,13 @@ function RmAnalytics({ go, rmArea: area, setRmArea: setArea }: ScreenProps) {
   const f = rmFigures(area);
   const [bulletin, setBulletin] = useState(false);
   const [tab, setTab] = useState('dashboard');
+  // Area = a level below the region; only the Auditee Profile can be narrowed to it
+  const [pickedArea, setPickedArea] = useState('All areas');
+  const areaOptions = [...new Set(
+    SAMPLE_META.branches.filter((b) => area === 'All areas' || b.region === area).map((b) => b.area).filter(Boolean),
+  )].sort();
+  const profileArea = areaOptions.includes(pickedArea) ? pickedArea : 'All areas';
+  const shown = tab === 'profile' && profileArea !== 'All areas' ? profileArea : area;
 
   return (
     <Page
@@ -123,13 +130,21 @@ function RmAnalytics({ go, rmArea: area, setRmArea: setArea }: ScreenProps) {
       <PageTabs tabs={RM_TABS} active={tab} go={setTab} />
       {tab !== 'sample' && (
         <div className="area-picker">
-          <label htmlFor="rm-area">Area</label>
-          <select id="rm-area" value={area} onChange={(e) => setArea(e.target.value)}>
-            {RM_AREAS.map((a) => (
-              <option key={a} value={a}>{a}</option>
+          <label htmlFor="rm-region">Region</label>
+          <select id="rm-region" value={area} onChange={(e) => setArea(e.target.value)}>
+            {rmAreas().map((a) => (
+              <option key={a} value={a}>{a === 'All areas' ? 'All regions' : a}</option>
             ))}
           </select>
-          <span className="area-note">Showing {area === 'All areas' ? 'all areas' : area} • {ONERM.systemDate}</span>
+          {tab === 'profile' && (
+            <>
+              <label htmlFor="rm-area">Area</label>
+              <select id="rm-area" value={profileArea} onChange={(e) => setPickedArea(e.target.value)}>
+                {['All areas', ...areaOptions].map((a) => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </>
+          )}
+          <span className="area-note">Showing {shown === 'All areas' ? 'all areas' : shown} • {ONERM.systemDate}</span>
           {tab === 'dashboard' && (
             <span className="area-picker-end"><ExportButton onClick={() => setBulletin(true)} /></span>
           )}
@@ -151,11 +166,11 @@ function RmAnalytics({ go, rmArea: area, setRmArea: setArea }: ScreenProps) {
           <SourceNote />
         </>
       ) : tab === 'profile' ? (
-        <AuditeeProfile region={area} />
+        <AuditeeProfile region={area} area={profileArea} />
       ) : tab === 'er' ? (
         <ErBreakdown region={area} />
       ) : (
-        <SampleTab region={area} setRegion={setArea} regions={RM_AREAS} />
+        <SampleTab region={area} setRegion={setArea} regions={rmAreas()} />
       )}
     </Page>
   );
@@ -180,6 +195,7 @@ function RmRegionList({ go, setRmArea }: ScreenProps) {
 
   const val = (r: OneRmRegion) => (r[sortKey] as number | null) ?? -1;
   const rows = [...ONERM.regions].sort((x, y) => (desc ? val(y) - val(x) : val(x) - val(y)));
+  const total = rmTotal();
   const open = (area: string) => { setRmArea(area); go('rm'); };
 
   return (
@@ -228,9 +244,9 @@ function RmRegionList({ go, setRmArea }: ScreenProps) {
 
         <button className="region-row region-item region-total" onClick={() => open('All areas')}>
           <span className="region-name">All areas</span>
-          <span className="cell-strong">{rpB(RM_TOTAL.plafondB)}</span>
-          <span className="cell-strong">{rpB(RM_TOTAL.outstandingB)}</span>
-          <span className="cell-strong">{RM_TOTAL.issues.toLocaleString('en-US')}</span>
+          <span className="cell-strong">{rpB(total.plafondB)}</span>
+          <span className="cell-strong">{rpB(total.outstandingB)}</span>
+          <span className="cell-strong">{total.issues.toLocaleString('en-US')}</span>
           <span className="row-chevron">›</span>
         </button>
       </div>
@@ -255,7 +271,7 @@ function SelectRegion({ go }: ScreenProps) {
       backLabel="Back to main menu"
       onBack={() => go('menu')}
     >
-      <ApiNotice loading={loading} error={error ?? data?.detail} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
+      <ApiNotice loading={loading} error={error ?? data?.detail} onRetry={reload} source={data?.source} />
       <div className="tile-grid">
         {regions.map((r) => (
           <button key={r.name} className="tile" style={{ borderLeftColor: COLORS[r.color] }} onClick={() => go('regional', r.name)}>
@@ -286,7 +302,7 @@ function Regional({ go, region }: ScreenProps) {
       backLabel="Change region"
       onBack={() => go('regions')}
     >
-      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
+      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} />
       {regional && (
         <>
           <FilterChips items={regional.filters} />
@@ -328,7 +344,7 @@ function SelectProduct({ go }: ScreenProps) {
       backLabel="Back to main menu"
       onBack={() => go('menu')}
     >
-      <ApiNotice loading={loading} error={error ?? data?.detail} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
+      <ApiNotice loading={loading} error={error ?? data?.detail} onRetry={reload} source={data?.source} />
       <div className="module-grid module-grid-4">
         {products.map((p) => (
           <div key={p.name} className={'module-card product-card' + (p.target ? '' : ' is-disabled')} style={{ borderTopColor: COLORS[p.color] }}>
@@ -369,7 +385,7 @@ function Mortgage({ go, region }: ScreenProps) {
       onBack={() => go('products')}
     >
       <PageTabs tabs={KPR_TABS} active="mortgage" go={go} />
-      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} sourceMode={data?.sourceMode} />
+      <ApiNotice loading={loading} error={error} onRetry={reload} source={data?.source} />
       {mortgage && (
         <>
           <FilterChips items={mortgage.filters} />
@@ -391,15 +407,35 @@ function Mortgage({ go, region }: ScreenProps) {
   );
 }
 
-/* Shown instead of the One RM pages while their data files are empty */
-function OneRmNoData({ go }: { go: Go }) {
+/* One RM pages wait here until their data has arrived; if it cannot be read, the reason is shown instead */
+function OneRmLoader({ go, children }: { go: Go; children: ReactNode }) {
+  const [ready, setReady] = useState(Boolean(ONERM));
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => {
+    loadOneRm().then(() => setReady(true), (e: Error) => setError(e.message));
+  }, []);
+  useEffect(() => { if (!ready) load(); }, [ready, load]);
+
+  if (ready) return children;
   return (
-    <Page title="One RM Analytics" subtitle="No data yet" backLabel="Back to main menu" onBack={() => go('menu')}>
-      <Panel title="Connect SQL Server to see this page">
-        <p>
-          Fill in <code>backend/scripts/db_settings.py</code>, run <code>build_onerm_data.py</code>, then reload.
-          The steps are in <code>docs/SQL_CONNECTION.md</code>.
-        </p>
+    <Page title="One RM Analytics" subtitle="Reads SQL Server through the API" backLabel="Back to main menu" onBack={() => go('menu')}>
+      <ApiNotice loading={!error} error={error} onRetry={() => { setError(null); load(); }} />
+    </Page>
+  );
+}
+
+/* Pages without a data source. To connect one: add its endpoint to the API, then delete its line here. */
+const NOT_CONNECTED: Partial<Record<ScreenId, { name: string; back: ScreenId }>> = {
+  ca: { name: 'CA Platform | ER Dashboard', back: 'menu' },
+  plAudit: { name: 'Personal Loan', back: 'products' },
+  wclAudit: { name: 'Wealth Credit Line', back: 'products' },
+};
+
+function NotConnected({ go, name, back }: { go: Go; name: string; back: ScreenId }) {
+  return (
+    <Page title={name} subtitle="No data" backLabel={back === 'menu' ? 'Back to main menu' : 'Back to product selection'} onBack={() => go(back)}>
+      <Panel title="Not Connected Yet">
+        <p>This page has no SQL Server data source yet, so it shows no figures.</p>
       </Panel>
     </Page>
   );
@@ -432,10 +468,11 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
-  if (!ONERM.rows && (screen === 'rm' || screen === 'rmRegions')) return <OneRmNoData go={go} />;
+  const notConnected = NOT_CONNECTED[screen];
+  if (notConnected) return <NotConnected go={go} {...notConnected} />;
 
   const Screen = SCREENS[screen];
-  return (
+  const page = (
     <Screen
       go={go}
       region={region}
@@ -445,4 +482,5 @@ export default function App() {
       setKprRegion={setKprRegion}
     />
   );
+  return screen === 'rm' || screen === 'rmRegions' ? <OneRmLoader go={go}>{page}</OneRmLoader> : page;
 }

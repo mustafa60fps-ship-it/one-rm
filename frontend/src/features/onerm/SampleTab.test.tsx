@@ -1,9 +1,11 @@
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SampleTab } from './SampleTab';
+import { setOneRm } from './data';
+import oneRm from '../../test/onerm.json';
 
 // Made-up rows from backend/tests/test_sql_source.py: ACC004 came from a property agent, the others from a developer
-vi.mock('./data/rmSampleData', () => import('../../test/onerm.json'));
+beforeAll(() => setOneRm(oneRm as never));
 
 test('Sample Komisi shows Property Agent Name, Developer Name and Developer Category as separate columns', () => {
   const { container } = render(<SampleTab region="All areas" setRegion={() => {}} regions={['All areas']} />);

@@ -1,14 +1,13 @@
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AuditeeProfile } from './AuditeeProfile';
-import { ONERM } from './data/rmRegionData';
+import { ONERM, setOneRm } from './data';
+import oneRm from '../../test/onerm.json';
 
 // Expected values worked out by hand from the six made-up rows (Status = 1, NPL FLAG = 1; plafond tiers =
 // audit-period accounts grouped per CIF).
 // Made-up rows from backend/tests/test_sql_source.py
-vi.mock('./data/rmRegionData', () => import('../../test/onerm.json'));
-vi.mock('./data/rmErData', () => import('../../test/onerm.json'));
-vi.mock('./data/rmSampleData', () => import('../../test/onerm.json'));
+beforeAll(() => setOneRm(oneRm as never));
 
 test('Auditee Profile: Sharia vs Conventional figures and section order match the source', () => {
   const html = renderToStaticMarkup(<AuditeeProfile region="All areas" />);

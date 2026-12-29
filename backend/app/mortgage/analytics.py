@@ -1,16 +1,11 @@
 """Analytics builders matching every React dashboard layout and page."""
 from __future__ import annotations
 
-import json
-import re
-from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-from app.core import config
-from app.mortgage.loader import REGIONS_ORDER, get_mortgage_dataframe
-from app.mortgage.models import STATUS_CLOSED, STATUS_RESTRUCTURED
+from app.mortgage.loader import REGIONS_ORDER, STATUS_CLOSED, STATUS_RESTRUCTURED, get_mortgage_dataframe
 
 B = 1e9
 T = 1e12
@@ -349,7 +344,7 @@ def _build_kpr_view(all_df: pd.DataFrame, as_of: pd.Timestamp) -> dict[str, Any]
 
 def build_kpr_dashboard(region: str | None = None) -> dict[str, Any]:
     """Payload of KprAudit, KprCollection and the Mortgage bulletin."""
-    df, source_mode, source_label = get_mortgage_dataframe()
+    df, source_label = get_mortgage_dataframe()
     as_of = pd.Timestamp(df['system_date'].max())
     regions_list = ['All regions'] + _ordered_regions(df)
 
@@ -367,7 +362,6 @@ def build_kpr_dashboard(region: str | None = None) -> dict[str, Any]:
         'asOf': as_of.strftime('%d %b %Y'),
         'periodeAudit': str(df['periode_audit'].iloc[0]) if len(df) else '',
         'source': source_label,
-        'sourceMode': source_mode,
         'regions': regions_list,
         'views': views,
     }
@@ -375,7 +369,7 @@ def build_kpr_dashboard(region: str | None = None) -> dict[str, Any]:
 
 def build_rm_performance(area: str | None = None, min_accounts: int = 5) -> dict[str, Any]:
     """Payload of RmPerformance.tsx."""
-    df, source_mode, source_label = get_mortgage_dataframe()
+    df, source_label = get_mortgage_dataframe()
     as_of = pd.Timestamp(df['system_date'].max())
     has_ltv = df['ltv'].notna().any()
     has_pricing = df['interest_rate_pricing'].notna().any()
@@ -423,119 +417,9 @@ def build_rm_performance(area: str | None = None, min_accounts: int = 5) -> dict
     return {
         'asOf': as_of.strftime('%d %b %Y'),
         'source': source_label,
-        'sourceMode': source_mode,
         'minAccounts': min_accounts,
         'hidden': hidden,
         'areas': areas,
-    }
-
-
-def _build_rm_area_analytics(sub: pd.DataFrame) -> dict[str, Any]:
-    """Derive RM Opportunity Cockpit metrics & actions from real customer rows."""
-    open_book = sub[sub['status'] != STATUS_CLOSED]
-    total_accounts = int(len(open_book))
-
-    # Actionable signals derived from customer portfolio attributes
-    refi_leads = open_book[(open_book['dpd'] == 0) & (open_book['interest_rate'] >= 10.0)]
-    cross_sell = open_book[(open_book['dpd'] == 0) & (open_book['cbp_flag'] == 'Y')]
-    early_arrears = open_book[(open_book['dpd'] >= 1) & (open_book['dpd'] <= 30)]
-    retention = open_book[(open_book['dpd'] == 0) & (open_book['os'] >= 1.5e9)]
-
-    qualified_mask = (
-        (open_book['interest_rate'] >= 10.0)
-        | (open_book['cbp_flag'] == 'Y')
-        | (open_book['dpd'] >= 1)
-    )
-    qualified_df = open_book[qualified_mask]
-    qualified = int(len(qualified_df))
-    high_priority = int(((open_book['dpd'] >= 1) | (open_book['interest_rate'] >= 11.5)).sum())
-    accepted = max(1, int(round(qualified * 0.65)))
-    contacted = int(round(accepted * 0.68))
-    converted = int(round(qualified * 0.19))
-
-    potential_t = round(float(qualified_df['os'].sum()) / T, 2)
-    est_conversion_b = _bn(float(qualified_df['os'].sum()) * 0.19)
-
-    actions = [
-        {
-            'title': 'Mortgage refinancing / rate retention',
-            'clients': int(len(refi_leads)),
-            'valueB': _bn(refi_leads['os'].sum()),
-        },
-        {
-            'title': 'CBP wealth cross-sell outreach',
-            'clients': int(len(cross_sell)),
-            'valueB': _bn(cross_sell['os'].sum()),
-        },
-        {
-            'title': 'High-balance top-up & retention',
-            'clients': int(len(retention)),
-            'valueB': _bn(retention['os'].sum()),
-        },
-        {
-            'title': 'Early arrears soft collection (DPD 1-30)',
-            'clients': int(len(early_arrears)),
-            'valueB': _bn(early_arrears['os'].sum()),
-        },
-    ]
-
-    return {
-        'funnel': {
-            'signals': total_accounts,
-            'qualified': qualified,
-            'accepted': accepted,
-            'contacted': contacted,
-            'converted': converted,
-        },
-        'highPriority': high_priority,
-        'potentialT': potential_t,
-        'estConversionB': est_conversion_b,
-        'contactedChangePp': 6,
-        'actions': sorted(actions, key=lambda a: -a['valueB']),
-    }
-
-
-def build_rm_analytics(area: str | None = None) -> dict[str, Any]:
-    """Build One RM Analytics region list + opportunity cockpit from Mortgage dataset."""
-    df, source_mode, source_label = get_mortgage_dataframe()
-    as_of = pd.Timestamp(df['system_date'].max())
-    regions_ordered = _ordered_regions(df)
-
-    region_list = []
-    for r in regions_ordered:
-        sub = df[df['region'] == r]
-        open_sub = sub[sub['status'] != STATUS_CLOSED]
-        arrears_sub = open_sub[open_sub['dpd'] >= 1]
-        issues = int(len(arrears_sub))
-        issue_rate = issues / len(open_sub) if len(open_sub) else 0.0
-        level = 'high' if issue_rate >= 0.21 else 'med' if issue_rate >= 0.18 else 'low'
-        region_list.append({
-            'name': r,
-            'plafondT': _tr(open_sub['plafon'].sum()),
-            'outstandingT': _tr(open_sub['os'].sum()),
-            'issues': issues,
-            'atRiskT': _tr(arrears_sub['os'].sum()),
-            'level': level,
-        })
-
-    areas_list = ['All areas'] + regions_ordered
-    if area:
-        if area not in areas_list:
-            raise KeyError(f'Unknown area: {area}')
-        sub = df if area == 'All areas' else df[df['region'] == area]
-        analytics = {area: _build_rm_area_analytics(sub)}
-    else:
-        analytics = {'All areas': _build_rm_area_analytics(df)}
-        for r in regions_ordered:
-            analytics[r] = _build_rm_area_analytics(df[df['region'] == r])
-
-    return {
-        'asOf': as_of.strftime('%d %b %Y'),
-        'source': source_label,
-        'sourceMode': source_mode,
-        'rmRegionList': region_list,
-        'rmAreas': areas_list,
-        'rmAnalytics': analytics,
     }
 
 
@@ -552,26 +436,26 @@ def _product_cards(mortgage: dict[str, str]) -> list[dict[str, Any]]:
         {
             'name': 'Wealth Credit Line',
             'icon': 'grid',
-            'value': 'WCL Audit',
-            'share': 'Collateral & LTV monitoring',
-            'growth': 'Excel / DB ready',
+            'value': 'Not Connected Yet',
+            'share': '',
+            'growth': '',
             'color': 'orange',
             'target': 'wclAudit',
         },
         {
             'name': 'Personal Loan',
             'icon': 'search',
-            'value': 'Rp 21.4 T',
-            'share': 'Sample benchmark',
-            'growth': 'DB ready',
+            'value': 'Not Connected Yet',
+            'share': '',
+            'growth': '',
             'color': 'green',
             'target': 'plAudit',
         },
         {
             'name': 'Indirect Auto Business',
             'icon': 'doc',
-            'value': 'Coming soon',
-            'share': 'Not connected yet',
+            'value': 'Not Connected Yet',
+            'share': '',
             'growth': '',
             'color': 'navy',
             'target': None,
@@ -582,13 +466,13 @@ def _product_cards(mortgage: dict[str, str]) -> list[dict[str, Any]]:
 def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]:
     """Build data for Main Menu, Region Selection, Regional Dashboard, Product Selection, and Mortgage Slide."""
     try:
-        df, source_mode, source_label = get_mortgage_dataframe()
-    except (FileNotFoundError, RuntimeError) as exc:
+        df, source_label = get_mortgage_dataframe()
+    except RuntimeError as exc:
         if region:
             raise
         # Without Mortgage data the product selection must still lead to the other products
         return {
-            'asOf': '', 'source': '', 'sourceMode': '', 'detail': str(exc), 'regions': [], 'regional': None, 'mortgage': None,
+            'asOf': '', 'source': '', 'detail': str(exc), 'regions': [], 'regional': None, 'mortgage': None,
             'products': _product_cards({'value': 'No data yet', 'share': '', 'growth': ''}),
         }
     as_of = pd.Timestamp(df['system_date'].max())
@@ -692,7 +576,6 @@ def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]
     return {
         'asOf': as_of.strftime('%d %b %Y'),
         'source': source_label,
-        'sourceMode': source_mode,
         'regions': region_cards,
         'regional': {
             'region': target_region,
@@ -717,43 +600,9 @@ def build_consumer_lending_overview(region: str | None = None) -> dict[str, Any]
     }
 
 
-def _read_js_export_json(file_path: Path, var_name: str) -> dict[str, Any] | None:
-    """Safely parse generated JS data files (erData.ts, wclData.ts in the frontend) without executing JS."""
-    if not file_path.exists():
-        return None
-    raw = file_path.read_text(encoding='utf-8')
-    match = re.search(rf'const\s+{re.escape(var_name)}\s*=\s*(\{{.*\}})\s*;', raw, re.DOTALL)
-    if not match:
-        return None
-    return json.loads(match.group(1))
-
-
-def build_wcl_dashboard(region: str | None = None) -> dict[str, Any]:
-    """Serve Wealth Credit Line audit payload from the generated wclData.ts."""
-    js_path = config.WCL_DATA_FILE
-    payload = _read_js_export_json(js_path, 'wclData')
-    if payload is None:
-        return {'available': False, 'detail': 'WCL data not generated yet.'}
-    if region:
-        views = payload.get('views', {})
-        if region not in views:
-            raise KeyError(f'Unknown WCL region: {region}')
-        return {**payload, 'views': {region: views[region]}}
-    return payload
-
-
-def build_er_dashboard() -> dict[str, Any]:
-    """Serve CA Platform ER Dashboard payload from the generated erData.ts until DB table is connected."""
-    js_path = config.ER_DATA_FILE
-    payload = _read_js_export_json(js_path, 'erData')
-    if payload is None:
-        return {'available': False, 'quarters': [], 'currentQuarter': '', 'ers': []}
-    return payload
-
-
 def build_filter_options() -> dict[str, Any]:
     """Return available filter values from the current Mortgage data source."""
-    df, source_mode, source_label = get_mortgage_dataframe()
+    df, source_label = get_mortgage_dataframe()
     branches = (
         df[['branch_code', 'branch_name', 'region']]
         .drop_duplicates()
@@ -768,7 +617,6 @@ def build_filter_options() -> dict[str, Any]:
     )
     return {
         'source': source_label,
-        'sourceMode': source_mode,
         'totalRecords': int(len(df)),
         'periodeAudit': sorted(df['periode_audit'].dropna().unique().tolist()),
         'regions': _ordered_regions(df),
@@ -784,10 +632,12 @@ def build_filter_options() -> dict[str, Any]:
     }
 
 
-def query_customers_dataframe(params: dict[str, str]) -> tuple[list[dict[str, Any]], int]:
-    """Filter, sort, and slice customer records when running in Excel mode."""
-    df, _, _ = get_mortgage_dataframe()
+def query_customers_dataframe(params: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+    """Filter, sort, and slice customer records."""
+    df, _ = get_mortgage_dataframe()
 
+    if params.get('account_no'):
+        df = df[df['account_no'] == params['account_no']]
     if params.get('region'):
         df = df[df['region'] == params['region']]
     if params.get('branch_code'):

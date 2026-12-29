@@ -1,13 +1,14 @@
 /* =====================================================================================================
    One RM Analytics: the view the dashboard reads  (TEMPLATE, adjust the FROM part to the real tables)
 
-   The dashboard needs exactly these 39 column names. One row per account, all statuses (1 = Active, 2 = Paid Off).
+   The dashboard needs exactly these 40 column names. One row per account, all statuses (1 = Active, 2 = Paid Off).
    The types are a guide; the script converts text/decimal types itself.
 
    After creating the views:
      1. put the names in scripts/db_settings.py (ONERM_VIEW, and the optional views below)
      2. python scripts/test_db_connection.py      -> checks the connection and every column name
-     3. python scripts/build_onerm_data.py
+     3. python scripts/build_onerm_data.py          -> prints the totals to compare with the database
+     4. python -m uvicorn app.main:app --port 8000     -> the API the One RM pages read
 
    The account needs only SELECT permission on these views (the scripts never write to the database).
    ===================================================================================================== */
@@ -45,6 +46,7 @@ SELECT
     src.[Updated DPD],                        -- varchar(9)
     src.[Branch Type],                        -- 'Conventional' or 'Sharia'
     src.[City],                               -- branch city
+    src.[Area],                               -- area inside the region, e.g. 'Jakarta Area I'; one per branch
     src.[Region],                             -- one of the 6 regions, e.g. 'Region 1 - Jakarta' (see REGIONS in build_onerm_data.py)
     src.[Pricing Analytics],                  -- text
     src.[Product vs Collateral Matrix],       -- text

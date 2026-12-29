@@ -9,7 +9,6 @@ export interface OverviewProduct {
 
 export interface Overview {
   source: string;
-  sourceMode: string;
   asOf: string;
   /** why there is no Mortgage data (then regions is empty and regional / mortgage are null) */
   detail?: string;

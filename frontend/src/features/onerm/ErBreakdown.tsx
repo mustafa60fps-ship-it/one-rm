@@ -1,18 +1,18 @@
 // One RM Analytics: exception report (ER) breakdown for the selected region.
-// Potential issue = accounts whose ER result column in the One RM dataset is filled and not PASS (data/rmErData.ts,
-// built by backend/scripts/build_onerm_data.py). An ER with no result column, or an empty one, shows "No result".
+// Potential issue = accounts whose ER result column in the One RM dataset is filled and not PASS (data.ts,
+// from the API). An ER with no result column, or an empty one, shows "No result".
 // Actual issue = entered by the auditor after checking the potential issues.
 // In this mock-up the entries are kept in this browser only (localStorage) and go into the
 // PDF reports. In production they should be saved through the API to a SQL Server
 // table, with the auditor's user ID and time of entry.
 import { useEffect, useState, type ChangeEvent } from 'react';
 import type { ErDef } from './types';
-import { ER_AUDIT_PERIOD, ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_PRODUCTS, ER_SOURCE } from './data/rmErData';
+import { ACCOUNTS, ER_AUDIT_PERIOD, ER_BRANCHES, ER_LIST, ER_POTENTIAL, ER_PRODUCTS, ER_SOURCE } from './data';
 import { ErReport } from '../bulletin/Bulletin';
-import { ACCOUNTS } from './accounts';
 import { downloadXlsx, type XlsxColumn, type XlsxSheet } from '../../lib/xlsxWriter';
 
-const STORE_KEY = 'oneRm.erActualIssues.v1';
+// Kept per data source: entries typed against another source (e.g. the old dummy data) are not shown or counted
+const storeKey = () => `oneRm.erActualIssues.v2.${ER_SOURCE.source}`;
 const ALL_BRANCHES = 'All branches';
 const firstBranch = (r: string) => (ER_BRANCHES[r] ? ER_BRANCHES[r][0] : ALL_BRANCHES);
 
@@ -25,7 +25,7 @@ type SetActual = (where: string, erId: string, value: number | null) => void;
 
 export function loadActuals(): Actuals {
   try {
-    return JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null') || {};
+    return JSON.parse(window.localStorage.getItem(storeKey()) || 'null') || {};
   } catch {
     return {};
   }
@@ -35,7 +35,7 @@ function useActuals(): [Actuals, SetActual] {
   const [actuals, setActuals] = useState<Actuals>(loadActuals);
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORE_KEY, JSON.stringify(actuals));
+      window.localStorage.setItem(storeKey(), JSON.stringify(actuals));
     } catch {
       /* storage blocked: entries stay until the page is closed */
     }
@@ -53,21 +53,21 @@ function useActuals(): [Actuals, SetActual] {
 
 /* ---------- auditor's work status per ER, same keys as Actual issue ---------- */
 
-const STATUS_KEY = 'oneRm.erStatus.v1';
+const statusKey = () => `oneRm.erStatus.v2.${ER_SOURCE.source}`;
 const ER_STATUS = ['Not done', 'In progress', 'Done']; // index = sl-check-N colour
 type ErStatusMap = Record<string, string>;
 
 function useErStatus(): [ErStatusMap, (key: string, status: string) => void] {
   const [map, setMap] = useState<ErStatusMap>(() => {
     try {
-      return JSON.parse(window.localStorage.getItem(STATUS_KEY) || 'null') || {};
+      return JSON.parse(window.localStorage.getItem(statusKey()) || 'null') || {};
     } catch {
       return {};
     }
   });
   useEffect(() => {
     try {
-      window.localStorage.setItem(STATUS_KEY, JSON.stringify(map));
+      window.localStorage.setItem(statusKey(), JSON.stringify(map));
     } catch {
       /* storage blocked: statuses stay until the page is closed */
     }
@@ -381,8 +381,8 @@ export function ErBreakdown({ region }: { region: string }) {
         </tbody>
       </table>
       <p className="rmer-foot">
-        Potential Issue: accounts whose ER result column in {ER_SOURCE.source} is filled and not PASS (read with Python;
-        later from SQL). "No result" = the source has no column for that ER, or the column is empty. Actual Issue: entered by
+        Potential Issue: accounts whose ER result column in {ER_SOURCE.source} is filled and not PASS (read from SQL
+        Server through the API). "No result" = the source has no column for that ER, or the column is empty. Actual Issue: entered by
         the auditor after verification. Status: the auditor's progress on each ER (Not done / In progress / Done). Both are kept
         in this browser only in the prototype. Branch to region grouping: the source's Region column.
       </p>

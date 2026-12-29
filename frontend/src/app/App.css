@@ -59,7 +59,6 @@ button { font-family: inherit; cursor: pointer; }
 }
 .link-btn:hover { background: #faf6f5; }
 
-.footnote { margin: 28px 0 0; font-size: 11px; color: #aaa; }
 
 .api-banner {
   display: flex;
@@ -220,16 +219,6 @@ button { font-family: inherit; cursor: pointer; }
 .callout { border-left: 3px solid var(--red); padding: 8px 14px; margin: 16px 0 0; font-size: 13px; background: #fbf4f3; border-radius: 0 6px 6px 0; }
 .insight { font-size: 12px; color: var(--muted); margin: 14px 0 0; }
 .insight strong { color: var(--ink); }
-
-.sample-tag {
-  font-size: 10px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
-  background: #fbeedd; color: #a3621b; border: 1px dashed #e2b77c;
-  border-radius: 4px; padding: 2px 7px; cursor: help;
-}
-.sample-banner {
-  display: flex; align-items: center; gap: 10px; font-size: 12px; color: #7a5a2e;
-  background: #fdf6ec; border: 1px dashed #e2b77c; border-radius: 8px; padding: 10px 14px; margin-bottom: 6px;
-}
 
 .stacked-bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; margin-top: 6px; }
 .stacked-seg { height: 100%; }

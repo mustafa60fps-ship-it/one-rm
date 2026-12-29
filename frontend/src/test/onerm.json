@@ -1,7 +1,6 @@
 {
  "ONERM": {
   "source": "TestDB.dbo.vw_OneRM",
-  "sheet": "-",
   "systemDate": "30 Nov 2026",
   "rows": 6,
   "activeRows": 5,
@@ -57,7 +56,6 @@
  },
  "ER_SOURCE": {
   "source": "TestDB.dbo.vw_OneRM",
-  "sheet": "-",
   "rows": 6
  },
  "ER_AUDIT_PERIOD": "Audit Period 1 Sep 2025 - 31 Aug 2026",
@@ -70,8 +68,7 @@
    "status": "missing",
    "values": {},
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-01.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-02",
@@ -84,8 +81,7 @@
     "ALERT - test": 1
    },
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-02.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-03",
@@ -97,8 +93,7 @@
     "ALERT - test": 1
    },
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-03.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-04",
@@ -108,8 +103,7 @@
    "status": "empty",
    "values": {},
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-04.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-05",
@@ -119,8 +113,7 @@
    "status": "empty",
    "values": {},
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-05.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-06",
@@ -130,8 +123,7 @@
    "status": "empty",
    "values": {},
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-06.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-07",
@@ -141,8 +133,7 @@
    "status": "empty",
    "values": {},
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-07.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-08",
@@ -152,8 +143,7 @@
    "status": "empty",
    "values": {},
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-08.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-09",
@@ -165,8 +155,7 @@
     "ALERT - test": 1
    },
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-09.xlsx"
+   "rowsTested": null
   },
   {
    "id": "ER-10",
@@ -176,8 +165,7 @@
    "status": "missing",
    "values": {},
    "rule": null,
-   "rowsTested": null,
-   "file": "ER-10.xlsx"
+   "rowsTested": null
   }
  ],
  "ER_PRODUCTS": [
@@ -256,12 +244,14 @@
     "name": "Jakarta - Test",
     "code": "00001",
     "region": "Jakarta",
+    "area": "Jakarta Area I",
     "city": "Jakarta"
    },
    {
     "name": "Medan - Test",
     "code": "00002",
     "region": "Sumatera",
+    "area": "Sumatera Area I",
     "city": "Medan"
    }
   ],

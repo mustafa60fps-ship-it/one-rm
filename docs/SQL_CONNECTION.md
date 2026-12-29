@@ -1,17 +1,20 @@
 # Connecting the dashboard to SQL Server
 
-**One RM Analytics** and **Mortgage** (KPR audit, collection, slide view, bulletin) read SQL Server and ship **without
-data**: until it is connected, their pages say so. Personal Loan, WCL and the ER Dashboard still show dummy data.
-SQL Server is read with **your Windows login**, so no password is stored anywhere, and only with `SELECT`s.
+**One RM Analytics** and **Mortgage** (KPR audit, collection, slide view, bulletin) read SQL Server live through the API
+and ship **without data**. When SQL Server or the API cannot be read, the pages show the reason, never stored, sample or
+Excel data. SQL Server is read with **your Windows login**, so no password is stored anywhere, and only with `SELECT`s.
 
 | | One RM Analytics | Mortgage |
 |---|---|---|
 | View template | `backend/sql/onerm_view_template.sql` | `backend/sql/mortgage_view_template.sql` |
 | View name goes in | `ONERM_VIEW` in `backend/scripts/db_settings.py` | `MORTGAGE_VIEW` in the same file |
-| How the pages get it | `build_onerm_data.py` writes the data files, then build the frontend | live, through the API |
-| Switch | `DATA_SOURCE` in `db_settings.py` (`database`) | `DATA_SOURCE` in `backend/.env` (`sqlserver`) |
+| Calculated by | `backend/scripts/build_onerm_data.py` | `backend/app/mortgage/` |
 
-A failed read never falls back to Excel or dummy data; the message is shown instead.
+**Not connected yet:** the ER Dashboard, Personal Loan and Wealth Credit Line say "Not Connected Yet" and hold no figures.
+Their page layouts are ready (`ErDashboard.tsx`, `MortgagePages.tsx`, `WclPage.tsx`) and call `/api/v1/er/dashboard/`,
+`/api/v1/pl/dashboard/` and `/api/v1/wcl/dashboard/`. To connect one: add that endpoint to `backend/app/`, then delete its line
+in `NOT_CONNECTED` in `frontend/src/app/App.tsx`. The `development` branch shows the shape each page expects (made-up figures):
+`frontend/src/features/er/data/erData.ts`, `mortgage/data/sampleData.ts` (plus `npl`, `asOf` and `source`), `wcl/data/wclData.ts`.
 
 | Other files | |
 |---|---|
@@ -43,48 +46,41 @@ python scripts/test_db_connection.py
 ```
 It says what to fix. Run it again until it ends with `RESULT: all good`.
 
-**5. One RM: build its data files** (again whenever you want fresher data), then the frontend:
+**5. Compare the One RM totals with the database** (optional; prints them, writes nothing):
 ```
 python scripts/build_onerm_data.py
-cd ../frontend
-npm run build
 ```
-Mortgage needs no build: start the API (step 2).
 
-> **Real customer data.** Once built from SQL Server, `frontend/src/features/onerm/data/rmSampleData.ts` **and the website
-> in `frontend/build/`** contain real account numbers and customer names, readable by anyone who can open the site.
-> Restrict access to the site, and don't zip, email, upload or commit these files anywhere outside the bank. In a git
-> clone on the server, run this once so the filled files can't be committed by accident:
-> `git update-index --skip-worktree frontend/src/features/onerm/data/rmRegionData.ts frontend/src/features/onerm/data/rmErData.ts frontend/src/features/onerm/data/rmSampleData.ts`
+> **Real customer data.** The API returns real figures, account numbers and customer names to anyone who can reach it.
+> Restrict access to it and to the website.
 
 ---
 
 ## Step 2: FastAPI backend
 
-The API serves the same data over HTTP, so the dashboard can read it live instead of from rebuilt files.
-It calls the same `build_payloads()` as step 1, so both always give the same numbers.
+The pages read this API, so it must be running wherever the dashboard is used.
 
 **1. Start it** (inside `backend`, or `npm run api` inside `frontend`):
 ```
 python -m uvicorn app.main:app --port 8000 --reload
 ```
-Open http://localhost:8000/api/health in the browser. `dataSource` is the Mortgage source, `onerm.dataSource` the One RM source.
+Open http://localhost:8000/api/health in the browser to see that it is up.
 All endpoints, with a "Try it out" button: http://localhost:8000/docs
 
-| Endpoint | Returns (same as) |
+| Endpoint | Returns |
 |---|---|
-| `GET /api/health` | is the API up, which source, when it last read the data |
-| `GET /api/onerm/regions` | `ONERM` in `rmRegionData.ts` |
-| `GET /api/onerm/er` | the `ER_*` values in `rmErData.ts` |
-| `GET /api/onerm/accounts?region=Jakarta` | `SAMPLE_META` + `SAMPLE_ROWS` in `rmSampleData.ts` (region optional) |
-| `POST /api/onerm/refresh` | read Excel / SQL Server again now |
+| `GET /api/health` | is the API up, when it last read One RM |
+| `GET /api/onerm/regions` | region list and dashboard figures |
+| `GET /api/onerm/er` | ER list, results per branch |
+| `GET /api/onerm/accounts?region=Jakarta` | account rows (region optional) |
+| `POST /api/onerm/refresh` | read One RM from SQL Server again now |
+| `GET /api/v1/...` | Mortgage figures, see `backend/README.md` |
 
 The API keeps the data in memory for 10 minutes (`ONERM_CACHE_SECONDS`), so it doesn't query SQL Server on every click.
 
-**2. Connecting React to it:** `frontend/vite.config.ts` forwards `/api/...` from localhost:3000 to localhost:8000, so with
-`npm run dev` running the dashboard can call the API with `useApiData('/api/onerm/regions')` (`frontend/src/lib/api.ts`).
-**The One RM pages don't use it yet**: they still import the generated files. Switching a page means loading its data with
-`useApiData` instead of importing the file (the KPR, WCL and ER pages already work this way with `/api/v1/...`).
+**2. Connecting React to it:** `frontend/vite.config.ts` forwards `/api/...` from localhost:3000 to localhost:8000 when
+`npm run dev` is running. On a server, send `/api` to the API in the web server, or set `VITE_API_BASE_URL` before
+`npm run build`.
 
 **3. Before it runs on a server (TADA team):** set `CORS_ALLOWED_ORIGINS` if the dashboard is served from another address,
 and **add sign-in**: the accounts endpoint returns customer-level rows. See `backend/.env.example` and the notes at the top

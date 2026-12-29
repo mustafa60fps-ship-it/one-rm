@@ -1,5 +1,4 @@
-// Shapes of the generated One RM data files in ./data (written by backend/scripts/build_onerm_data.py)
-// and of the matching API responses (/api/onerm/regions, /er, /accounts).
+// Shapes of the One RM API responses (/api/onerm/regions, /er, /accounts), built by backend/scripts/build_onerm_data.py.
 
 export interface OneRmRegion {
   name: string;
@@ -13,7 +12,6 @@ export interface OneRmRegion {
 
 export interface OneRmData {
   source: string;
-  sheet: string;
   systemDate: string;
   rows: number;
   activeRows: number;
@@ -22,7 +20,7 @@ export interface OneRmData {
   notInSource: { label: string; needs: string }[];
 }
 
-export interface ErSource { source: string; sheet: string; rows: number }
+export interface ErSource { source: string; rows: number }
 
 export interface ErDef {
   id: string;
@@ -35,7 +33,6 @@ export interface ErDef {
   values: Record<string, number>;
   rule: string | null;
   rowsTested: string | null;
-  file: string;
 }
 
 /** region -> branch names */
@@ -44,7 +41,7 @@ export type ErBranches = Record<string, string[]>;
 export type ErPotential = Record<string, Record<string, number | null>>;
 
 export interface SampleType { id: string; label: string; detailLabel?: string; description: string; rule: string }
-export interface SampleBranch { name: string; code: string; region: string; city: string }
+export interface SampleBranch { name: string; code: string; region: string; area: string; city: string }
 
 export interface SampleMeta {
   source: string;

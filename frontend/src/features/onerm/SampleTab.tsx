@@ -1,19 +1,14 @@
 // One RM Analytics: "Sample" tab.
 // Auditors pick and track the mortgage accounts to check: filter by location, people, risk, value and time,
 // cap the sample per branch and per sales, click Generate Sample to build the list, and download it as Excel.
-// Data: data/rmSampleData.ts, built by backend/scripts/build_onerm_data.py from the One RM dataset only (no invented values).
+// Data: data.ts, from the API / SQL Server only (no invented values).
 // Figures the dataset does not have are shown as "Not in data" (e.g. a product vs purpose mismatch flag).
 // Check status per account (Status Pengecekan) is filled in the downloaded Excel, not stored in the app.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SAMPLE_META } from './data/rmSampleData';
-import { ACCOUNTS, type Account } from './accounts';
+import { ACCOUNTS, SAMPLE_META as M, type Account } from './data';
 import { downloadXlsx, type CellValue, type XlsxColumn } from '../../lib/xlsxWriter';
 
-const M = SAMPLE_META;
-
 const KOL_OPTIONS = ['Kol 1', 'Kol 2', 'Kol 3', 'Kol 4', 'Kol 5'];
-const ACCOUNT_STATUS = M.statuses; // only the statuses present in the source (Status 1 = Aktif, 2 = Lunas)
-const MISMATCH = M.mismatchAvailable; // false: the source has no product vs purpose mismatch flag
 const BUCKETS = [
   { id: 'lt500', label: '< Rp 500 Jt', test: (os: number) => os < 500 },
   { id: '500to1m', label: 'Rp 500 Jt - 1 M', test: (os: number) => os >= 500 && os <= 1000 },
@@ -97,14 +92,14 @@ interface Filters {
   from: string; to: string; mismatchOnly: boolean; search: string; branchLimit: string; salesLimit: string;
 }
 
-const EMPTY: Filters = {
+const emptyFilters = (): Filters => ({
   cities: [], branches: [], sales: [], kols: [], statuses: [], buckets: [],
   from: M.auditFrom, to: M.auditTo, mismatchOnly: false, search: '', branchLimit: '', salesLimit: '',
-};
+});
 
 export function SampleTab({ region, setRegion, regions }: { region: string; setRegion: (r: string) => void; regions: string[] }) {
   const [typeId, setTypeId] = useState(M.types[0].id);
-  const [f, setF] = useState(EMPTY);
+  const [f, setF] = useState(emptyFilters);
   const [collapsed, setCollapsed] = useState(false);
   // The table shows only a generated sample: filters, type and area as they were at the Generate click
   const [gen, setGen] = useState<{ f: Filters; typeId: string; region: string; at: Date } | null>(null);
@@ -163,7 +158,7 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
     );
     // Priority: mismatch first, then highest Kol, then largest outstanding
     // (mismatch is skipped while the source has no mismatch flag)
-    pool.sort((x, y) => (MISMATCH ? Number(y.mismatch) - Number(x.mismatch) : 0) || (y.kol - x.kol) || (y.osJt - x.osJt));
+    pool.sort((x, y) => (M.mismatchAvailable ? Number(y.mismatch) - Number(x.mismatch) : 0) || (y.kol - x.kol) || (y.osJt - x.osJt));
     const bl = parseInt(f.branchLimit, 10);
     const sl = parseInt(f.salesLimit, 10);
     if (!(bl > 0) && !(sl > 0)) return pool;
@@ -261,7 +256,7 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
           <button type="button" className="sf-collapse" onClick={() => setCollapsed(!collapsed)} aria-expanded={!collapsed}>
             <i aria-hidden>{collapsed ? '▸' : '▾'}</i> Filter{chips.length ? ` (${chips.length} active)` : ''}
           </button>
-          <button type="button" className="sf-reset" onClick={() => { setF(EMPTY); }} disabled={!chips.length}>Reset Filter</button>
+          <button type="button" className="sf-reset" onClick={() => { setF(emptyFilters()); }} disabled={!chips.length}>Reset Filter</button>
         </div>
 
         {!collapsed && (
@@ -285,11 +280,11 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
               </select>
             </div>
             <MultiSelect id="sf-kol" label="Kolektibilitas" options={KOL_OPTIONS} value={f.kols} onChange={(v) => set({ kols: v })} />
-            <MultiSelect id="sf-status" label="Status Akun" options={ACCOUNT_STATUS} value={f.statuses} onChange={(v) => set({ statuses: v })} />
+            <MultiSelect id="sf-status" label="Status Akun" options={M.statuses} value={f.statuses} onChange={(v) => set({ statuses: v })} />
             <MultiSelect id="sf-bucket" label="Bucket Outstanding" options={BUCKETS.map((b) => b.label)} value={f.buckets} onChange={(v) => set({ buckets: v })} />
 
             <p className="sf-rule">
-              Rule for {type.label}: <b>{type.rule}</b> (chosen for the prototype, to confirm). Status Akun in the source: {ACCOUNT_STATUS.join(', ')} only; Restrukturisasi is not in the data.
+              Rule for {type.label}: <b>{type.rule}</b> (chosen for the prototype, to confirm). Status Akun in the source: {M.statuses.join(', ')} only; Restrukturisasi is not in the data.
             </p>
 
             <div className="sf-row-label">Waktu &amp; Progres</div>
@@ -303,10 +298,10 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
             </div>
             <div className="sf-field">
               <span className="sf-label">Mismatch</span>
-              <label className={'sf-toggle' + (MISMATCH ? '' : ' is-disabled')} title={MISMATCH ? '' : 'Not in data: the source has no product vs purpose mismatch flag'}>
-                <input type="checkbox" checked={f.mismatchOnly} disabled={!MISMATCH} onChange={(e) => set({ mismatchOnly: e.target.checked })} />
+              <label className={'sf-toggle' + (M.mismatchAvailable ? '' : ' is-disabled')} title={M.mismatchAvailable ? '' : 'Not in data: the source has no product vs purpose mismatch flag'}>
+                <input type="checkbox" checked={f.mismatchOnly} disabled={!M.mismatchAvailable} onChange={(e) => set({ mismatchOnly: e.target.checked })} />
                 <span className="sf-switch" aria-hidden />
-                <span>Tampilkan Mismatch Product vs Purpose saja{MISMATCH ? '' : ' (not in data)'}</span>
+                <span>Tampilkan Mismatch Product vs Purpose saja{M.mismatchAvailable ? '' : ' (not in data)'}</span>
               </label>
             </div>
             <div className="sf-field">
@@ -369,7 +364,7 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
           <b>{rpShort(totalOs)}</b>
           <em>akun tersampel</em>
         </div>
-        {MISMATCH ? (
+        {M.mismatchAvailable ? (
           <div className="sc-card is-red">
             <span className="sc-label">Akun mismatch</span>
             <b>{mismatchCount.toLocaleString('id-ID')}</b>

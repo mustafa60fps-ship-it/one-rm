@@ -2,7 +2,6 @@
  "asOf": "10 Dec 2026",
  "periodeAudit": "Test",
  "source": "TestDB.dbo.vw_Mortgage",
- "sourceMode": "sqlserver",
  "regions": [
   "All regions",
   "Jakarta",

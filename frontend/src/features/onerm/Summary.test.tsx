@@ -1,15 +1,13 @@
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RmSummary } from './Summary';
-import { ACCOUNTS } from './accounts';
-import { ONERM } from './data/rmRegionData';
+import { ACCOUNTS, ONERM, setOneRm } from './data';
+import oneRm from '../../test/onerm.json';
 import { render } from '@testing-library/react';
 import { RmBulletin, RM_FINDINGS } from '../bulletin/Bulletin';
 
 // Made-up rows from backend/tests/test_sql_source.py
-vi.mock('./data/rmRegionData', () => import('../../test/onerm.json'));
-vi.mock('./data/rmErData', () => import('../../test/onerm.json'));
-vi.mock('./data/rmSampleData', () => import('../../test/onerm.json'));
+beforeAll(() => setOneRm(oneRm as never));
 
 const num = (n: number) => n.toLocaleString('en-US');
 const textOf = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

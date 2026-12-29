@@ -1,11 +1,12 @@
-// CA Platform: ER dashboard. Fetched from the backend /api/v1/er/dashboard/.
+// CA Platform: ER dashboard, from /api/v1/er/dashboard/. Not connected yet: the API has no such endpoint
+// (see NOT_CONNECTED in app/App.tsx).
 import { useMemo, useState, type ReactNode } from 'react';
 import type { Go } from '../../types/navigation';
 import { Page, ApiNotice, COLORS } from '../../components/ui';
-import { Section, SampleTag, VBars, TrackBars, DataTable, Slicer, LineTrend, DonutChart } from '../../components/charts';
+import { Section, VBars, TrackBars, DataTable, Slicer, LineTrend, DonutChart } from '../../components/charts';
 import { useApiData } from '../../lib/api';
 
-/* ---------- Rules (change here; keep scripts/build_er_dummy.py in step) ---------- */
+/* ---------- Rules (change here) ---------- */
 
 export const SELECT_SCORE = 40; // minimum score for "Selected ER"
 const SCOPES = ['CCER', 'CDER', 'DBER', 'FDER', 'OPER', 'RR', 'SYER'];
@@ -163,10 +164,6 @@ export function ErDashboard({ go }: { go: Go }) {
 
   return (
     <Page title="ER Dashboard" subtitle={`Position: ${cq}`} backLabel="Back to main menu" onBack={() => go('menu')}>
-      <div className="sample-banner">
-        <SampleTag text="Dummy data" /> Served via the API (/api/v1/er/dashboard/) until real ER tables are connected in PostgreSQL.
-      </div>
-
       {/* ---------------- Executive Summary ---------------- */}
       <Section n={1} title="Executive Summary">
         <div className="slicer-row slicer-row-2">{scopeSlicer}{sbuSlicer}</div>
