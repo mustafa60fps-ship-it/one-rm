@@ -60,6 +60,6 @@ then build the One RM and Mortgage data from the database. A Django API for late
 ## Notes
 
 - One RM Analytics shows "Not in data" for anything the dataset does not contain; no numbers are typed in by hand.
-- Region, City and Branch Type are read from the One RM dataset's own columns (6 regions, Region 1 - Jakarta to Region 6).
+- Region, City and Branch Type are read from the One RM dataset's own columns (6 regions; "Region 1 - Jakarta" in the source is shown as "Jakarta").
 - Actual Issue and check-status entries are saved only in the browser (prototype).
 - No extra npm packages are used beyond Create React App.

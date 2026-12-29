@@ -54,13 +54,13 @@ ONERM_COLUMNS = [
 # Columns used as numbers (some are text types in SQL, e.g. Kolektibilitas char(2))
 NUMERIC_COLUMNS = ['Customer_CIF', 'Kolektibilitas', 'Days_Past_Due', 'Original_Balance_Equivalent_IDR',
                    'Balance_Equivalent_IDR', 'Status', 'NPL FLAG', 'LTV', 'Interest Rate']
-REGIONS = [   # the Region column of the source, in this order; any other value stops the build
-    'Region 1 - Jakarta',
-    'Region 2 - Jawa Barat & Banten',
-    'Region 3 - Jawa Tengah & DIY',
-    'Region 4 - Jawa Timur, Bali & Nusa Tenggara',
-    'Region 5 - Sumatera',
-    'Region 6 - Kalimantan, Sulawesi & Indonesia Timur',
+REGIONS = [   # the Region column without its "Region N - " prefix, in this order; any other value stops the build
+    'Jakarta',
+    'Jawa Barat & Banten',
+    'Jawa Tengah & DIY',
+    'Jawa Timur, Bali & Nusa Tenggara',
+    'Sumatera',
+    'Kalimantan, Sulawesi & Indonesia Timur',
 ]
 BRANCH_FIELDS = ['Region', 'City', 'Branch Type']   # one value per branch (checked in prepare)
 STATUS = {1: 'Aktif', 2: 'Lunas'}   # Status codes as given in the Data Dictionary (1 = Active, 2 = Paid Off)
@@ -174,6 +174,7 @@ def prepare(df):
     empty = df['Region'].isna() | df['Region'].eq('')
     if empty.any():
         raise SystemExit(f'{int(empty.sum())} rows have no Region in the source; every row needs one.')
+    df['Region'] = df['Region'].str.replace(r'^Region\s*\d+\s*-\s*', '', regex=True)   # "Region 1 - Jakarta" -> "Jakarta"
     unknown = sorted(set(df['Region']) - set(REGIONS))
     if unknown:
         raise SystemExit(f'Unknown region names in the source: {unknown}. Allowed: {REGIONS}')

@@ -12,7 +12,7 @@
   ],
   "regions": [
    {
-    "name": "Region 1 - Jakarta",
+    "name": "Jakarta",
     "branches": 1,
     "accounts": 3,
     "plafondB": 2.2,
@@ -20,7 +20,7 @@
     "issues": 1
    },
    {
-    "name": "Region 5 - Sumatera",
+    "name": "Sumatera",
     "branches": 1,
     "accounts": 2,
     "plafondB": 0.8,
@@ -184,10 +184,10 @@
   "Mortgage"
  ],
  "ER_BRANCHES": {
-  "Region 1 - Jakarta": [
+  "Jakarta": [
    "Jakarta - Test"
   ],
-  "Region 5 - Sumatera": [
+  "Sumatera": [
    "Medan - Test"
   ]
  },
@@ -255,13 +255,13 @@
    {
     "name": "Jakarta - Test",
     "code": "00001",
-    "region": "Region 1 - Jakarta",
+    "region": "Jakarta",
     "city": "Jakarta"
    },
    {
     "name": "Medan - Test",
     "code": "00002",
-    "region": "Region 5 - Sumatera",
+    "region": "Sumatera",
     "city": "Medan"
    }
   ],

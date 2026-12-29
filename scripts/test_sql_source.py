@@ -90,8 +90,8 @@ class SqlSource(unittest.TestCase):
     def test_onerm(self):
         p = from_sql(B.build_payloads, onerm_rows())
         self.assertEqual(p['regions']['regions'], [
-            {'name': 'Region 1 - Jakarta', 'branches': 1, 'accounts': 3, 'plafondB': 2.2, 'outstandingB': 1.5, 'issues': 1},
-            {'name': 'Region 5 - Sumatera', 'branches': 1, 'accounts': 2, 'plafondB': 0.8, 'outstandingB': 0.6, 'issues': 2},
+            {'name': 'Jakarta', 'branches': 1, 'accounts': 3, 'plafondB': 2.2, 'outstandingB': 1.5, 'issues': 1},
+            {'name': 'Sumatera', 'branches': 1, 'accounts': 2, 'plafondB': 0.8, 'outstandingB': 0.6, 'issues': 2},
         ])
         self.assertEqual(p['regions']['source'], 'TestDB.dbo.vw_OneRM')
         self.assertEqual(p['er']['ER_POTENTIAL']['Medan - Test']['ER-03'], 1)
