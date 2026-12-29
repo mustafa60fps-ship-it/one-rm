@@ -43,7 +43,7 @@ export type ErBranches = Record<string, string[]>;
 /** branch -> ER id -> flagged accounts (null = no result for that ER) */
 export type ErPotential = Record<string, Record<string, number | null>>;
 
-export interface SampleType { id: string; label: string; detailLabel: string; description: string; rule: string }
+export interface SampleType { id: string; label: string; detailLabel?: string; description: string; rule: string }
 export interface SampleBranch { name: string; code: string; region: string; city: string }
 
 export interface SampleMeta {

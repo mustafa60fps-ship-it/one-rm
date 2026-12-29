@@ -35,8 +35,16 @@ const DETAIL: Record<string, (a: Account) => string> = {
   docAccuracy: (a) => a.purpose || 'Empty in source',
   highRisk: (a) => `DPD ${a.dpd}, Kol ${a.kol}`,
   prewash: (a) => `Parked at ${a.parking}`,
-  commission: (a) => (a.developer ? `${a.developer}${a.devCategory ? ` (${a.devCategory})` : ''}` : `${a.referal} (name empty in source)`),
 };
+type DetailColumn = [header: string, value: (a: Account) => string];
+const COMMISSION_COLUMNS: DetailColumn[] = [
+  ['Property Agent Name', (a) => a.agent],
+  ['Developer Name', (a) => a.developer],
+  ['Developer Category', (a) => a.devCategory],
+];
+// Last columns of the table and the Excel, per sample type: [header, value]
+const detailColumns = (type: { id: string; detailLabel?: string }): DetailColumn[] => (
+  type.id === 'commission' ? COMMISSION_COLUMNS : [[type.detailLabel || '', DETAIL[type.id]]]);
 
 /* ---------- small UI pieces ---------- */
 
@@ -172,6 +180,7 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
 
   // The generated sample's type and scope (the table and Excel follow these, not the live filters)
   const gType = (gen && M.types.find((t) => t.id === gen.typeId)) || type;
+  const detailCols = detailColumns(gType);
   const gScope = gen && gen.region !== 'All areas' ? gen.region : 'All regions';
 
   // Live view filter on top of the sample: search
@@ -211,7 +220,7 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
       { header: 'Product_Description', width: 30 }, { header: 'Facility_Purpose', width: 26 }, { header: 'Referal', width: 26 },
       { header: 'Kolektibilitas', width: 9 }, { header: 'Status Akun', width: 14 }, { header: 'Days_Past_Due', width: 9 },
       { header: 'Plafond (IDR)', width: 16, type: 'number' }, { header: 'Outstanding (IDR)', width: 16, type: 'number' },
-      { header: 'Open_Date', width: 12, type: 'date' }, { header: gType.detailLabel, width: 34 },
+      { header: 'Open_Date', width: 12, type: 'date' }, ...detailCols.map(([header]) => ({ header, width: 34 })),
       { header: 'Status Pengecekan', width: 16, type: 'input', list: CHECK_STATUS },
       { header: 'Validation (OK / Not OK)', width: 14, type: 'input', list: ['OK', 'Not OK'] },
       { header: 'Auditor note', width: 32, type: 'input' },
@@ -219,7 +228,7 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
     const data: CellValue[][] = rows.map((a, i) => [
       i + 1, a.region, a.city, a.branchCode, a.branch, a.sales, a.account, a.cif, a.name, a.product, a.purpose,
       a.referal, a.kol, a.status, a.dpd, Math.round(a.plafondJt * 1e6), Math.round(a.osJt * 1e6), a.openDate,
-      DETAIL[gen.typeId](a), '', '', '',
+      ...detailCols.map(([, value]) => value(a)), '', '', '',
     ]);
     const info: CellValue[][] = [
       ['Sample', gType.label],
@@ -397,7 +406,7 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
               <th>Kol</th>
               <th>Outstanding</th>
               <th>Open Date</th>
-              <th className="left">{gType.detailLabel}</th>
+              {detailCols.map(([header]) => <th key={header} className="left">{header}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -410,12 +419,12 @@ export function SampleTab({ region, setRegion, regions }: { region: string; setR
                   <td className={a.kol >= 3 ? 'sl-kol-bad' : ''}>{a.kol}</td>
                   <td>{rpJt(a.osJt)}</td>
                   <td>{fmtDate(a.openDate)}</td>
-                  <td className="left sl-detail">{DETAIL[gen.typeId](a)}</td>
+                  {detailCols.map(([header, value]) => <td key={header} className="left sl-detail">{value(a) || '-'}</td>)}
                 </tr>
             ))}
             {!rows.length && (
               <tr>
-                <td colSpan={8} className="smp-empty">
+                <td colSpan={7 + detailCols.length} className="smp-empty">
                   {sample.length || q ? 'Tidak ada akun yang cocok dengan filter. Ubah filter lalu klik Generate Ulang Sample.' : `No accounts for ${gScope} with these filters in ${M.source}.`}
                 </td>
               </tr>

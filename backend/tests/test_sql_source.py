@@ -50,6 +50,9 @@ def onerm_rows():
             'Primary_Secondary': '01 - Primary', 'Property Type': 'Ruko', 'LTV': Dec('0.7'), 'NPL FLAG': npl,
             'Interest Rate': Dec('10.5'), 'Updated DPD': 'Current', 'Pricing Analytics': 'PASS', **er,
         })
+        if n == 4:   # the one account brought in by a property agent
+            row.update({'Referal': '99 - Property Agent or Realtor', 'Property Agent Name': 'Agent Test',
+                        'Developer Name': None, 'Developer Category': None})
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -94,12 +97,14 @@ def fixtures():
 def test_onerm():
     p = from_sql(B.build_payloads, onerm_rows())
     assert p['regions']['regions'] == [
-        {'name': 'Region 1 - Jakarta', 'branches': 1, 'accounts': 3, 'plafondB': 2.2, 'outstandingB': 1.5, 'issues': 1},
-        {'name': 'Region 5 - Sumatera', 'branches': 1, 'accounts': 2, 'plafondB': 0.8, 'outstandingB': 0.6, 'issues': 2},
+        {'name': 'Jakarta', 'branches': 1, 'accounts': 3, 'plafondB': 2.2, 'outstandingB': 1.5, 'issues': 1},
+        {'name': 'Sumatera', 'branches': 1, 'accounts': 2, 'plafondB': 0.8, 'outstandingB': 0.6, 'issues': 2},
     ]
     assert p['regions']['source'] == 'TestDB.dbo.vw_OneRM'
     assert p['er']['ER_POTENTIAL']['Medan - Test']['ER-03'] == 1
     assert p['accounts']['SAMPLE_META']['lists']['name'][0] == 'Test 1'   # char padding removed
+    lists = p['accounts']['SAMPLE_META']['lists']   # agent and developer names stay apart
+    assert (lists['agent'], lists['developer']) == (['Agent Test'], ['PT Test'])
 
 
 def test_mortgage():

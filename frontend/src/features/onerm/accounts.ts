@@ -5,7 +5,7 @@ import { SAMPLE_META, SAMPLE_ROWS } from './data/rmSampleData';
 export interface Account {
   account: string; cif: string; name: string; region: string; city: string; branch: string; branchCode: string;
   sales: string; product: string; purpose: string; kol: number; status: string; osJt: number; plafondJt: number;
-  openDate: string; dpd: number; parking: string; developer: string; devCategory: string; referal: string;
+  openDate: string; dpd: number; parking: string; agent: string; developer: string; devCategory: string; referal: string;
   mismatch: boolean; samples: number; cbp: string; npl: boolean; primSec: string; propType: string;
   ltv: number | null; rate: number | null; salesBranch: string; dpdBucket: string;
   branchType: string; // "Sharia" | "Conventional"
@@ -41,6 +41,7 @@ export const ACCOUNTS: Account[] = ROWS.map((r) => {
     openDate: r[F.openDate],
     dpd: r[F.dpd],
     parking: pick(L.parking, r[F.parking]),
+    agent: pick(L.agent, r[F.agent]),             // Property Agent Name
     developer: pick(L.developer, r[F.developer]),
     devCategory: pick(L.devCategory, r[F.devCategory]),
     referal: pick(L.referal, r[F.referal]),

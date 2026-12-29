@@ -45,7 +45,7 @@ ER_DIR = PUBLIC_DIR / 'er-sheets'
 # Columns the One RM pages read from the dataset
 ONERM_COLUMNS = [
     'Account_No', 'Customer_CIF', 'Customer_Name', 'Branch_Code', 'Branch_Name', 'Sales RCS', 'Parking Branch RCS',
-    'Referal', 'Developer Name', 'Property Agent Name', 'Developer Category', 'Product_Description', 'Facility_Purpose',
+    'Referal', 'Property Agent Name', 'Developer Name', 'Developer Category', 'Product_Description', 'Facility_Purpose',
     'Kolektibilitas', 'Days_Past_Due', 'Original_Balance_Equivalent_IDR', 'Balance_Equivalent_IDR', 'Open_Date',
     'Status', 'System_Date', 'Primary_Secondary', 'Property Type', 'LTV', 'CBP Flag', 'NPL FLAG',
     'Interest Rate', 'Sales Branch RCS', 'Updated DPD', 'Branch Type', 'City', 'Region',
@@ -56,13 +56,13 @@ ONERM_COLUMNS = [
 # Columns used as numbers (some are text types in SQL, e.g. Kolektibilitas char(2))
 NUMERIC_COLUMNS = ['Customer_CIF', 'Kolektibilitas', 'Days_Past_Due', 'Original_Balance_Equivalent_IDR',
                    'Balance_Equivalent_IDR', 'Status', 'NPL FLAG', 'LTV', 'Interest Rate']
-REGIONS = [   # the Region column of the source, in this order; any other value stops the build
-    'Region 1 - Jakarta',
-    'Region 2 - Jawa Barat & Banten',
-    'Region 3 - Jawa Tengah & DIY',
-    'Region 4 - Jawa Timur, Bali & Nusa Tenggara',
-    'Region 5 - Sumatera',
-    'Region 6 - Kalimantan, Sulawesi & Indonesia Timur',
+REGIONS = [   # the Region column without its "Region N - " prefix, in this order; any other value stops the build
+    'Jakarta',
+    'Jawa Barat & Banten',
+    'Jawa Tengah & DIY',
+    'Jawa Timur, Bali & Nusa Tenggara',
+    'Sumatera',
+    'Kalimantan, Sulawesi & Indonesia Timur',
 ]
 BRANCH_FIELDS = ['Region', 'City', 'Branch Type']   # one value per branch (checked in prepare)
 STATUS = {1: 'Aktif', 2: 'Lunas'}   # Status codes as given in the Data Dictionary (1 = Active, 2 = Paid Off)
@@ -95,7 +95,7 @@ SAMPLE_TYPES = [
     {'id': 'prewash', 'label': 'Sample Prewash', 'detailLabel': 'RCS parking branch',
      'description': 'Accounts parked at another RCS branch.',
      'rule': 'Parking Branch RCS is a different branch from Branch_Name.'},
-    {'id': 'commission', 'label': 'Sample Komisi', 'detailLabel': 'Developer / agent',
+    {'id': 'commission', 'label': 'Sample Komisi',
      'description': 'Accounts brought in by a third party that may receive a commission.',
      'rule': 'Referal is "7 - DEVELOPER" or "99 - Property Agent or Realtor".'},
 ]
@@ -167,8 +167,6 @@ def prepare(df):
     missing = [c for c in ONERM_COLUMNS if c not in df.columns]
     if missing:
         raise SystemExit(f'Missing columns: {missing}')
-    # A row has a developer or a property agent, never both (Developer Category says which)
-    df['Developer/Property Agent Name'] = df['Developer Name'].fillna(df['Property Agent Name'])
     # Short codes in the source ("221"); padded to the 5 digits that Parking Branch RCS uses ("00221 - ...")
     df['Branch_Code'] = df['Branch_Code'].astype(str).str.strip().str.zfill(5)
     for c in ['Open_Date', 'System_Date']:
@@ -178,6 +176,7 @@ def prepare(df):
     empty = df['Region'].isna() | df['Region'].eq('')
     if empty.any():
         raise SystemExit(f'{int(empty.sum())} rows have no Region in the source; every row needs one.')
+    df['Region'] = df['Region'].str.replace(r'^Region\s*\d+\s*-\s*', '', regex=True)   # "Region 1 - Jakarta" -> "Jakarta"
     unknown = sorted(set(df['Region']) - set(REGIONS))
     if unknown:
         raise SystemExit(f'Unknown region names in the source: {unknown}. Allowed: {REGIONS}')
@@ -407,7 +406,8 @@ def sample_payload(df, meta, ers):
     ix = {}
     for key, col in [('name', 'Customer_Name'), ('sales', 'Sales RCS'), ('product', 'Product_Description'),
                      ('purpose', 'Facility_Purpose'), ('parking', 'Parking Branch RCS'),
-                     ('developer', 'Developer/Property Agent Name'), ('devCategory', 'Developer Category'), ('referal', 'Referal'),
+                     ('agent', 'Property Agent Name'), ('developer', 'Developer Name'),
+                     ('devCategory', 'Developer Category'), ('referal', 'Referal'),
                      ('primSec', 'Primary_Secondary'), ('propType', 'Property Type'),
                      ('salesBranch', 'Sales Branch RCS'), ('dpdBucket', 'Updated DPD'), ('branchType', 'Branch Type')]:
         lists[key], ix[key] = lookup(df[col])
@@ -416,7 +416,7 @@ def sample_payload(df, meta, ers):
         return ix[key][str(v)] if pd.notna(v) else -1   # -1 = empty in the source
 
     fields = ['account', 'cif', 'name', 'branch', 'sales', 'product', 'purpose', 'kol', 'status', 'osJt', 'plafondJt',
-              'openDate', 'dpd', 'parking', 'developer', 'devCategory', 'referal', 'samples',
+              'openDate', 'dpd', 'parking', 'agent', 'developer', 'devCategory', 'referal', 'samples',
               # Auditee Profile tab
               'cbp', 'npl', 'primSec', 'propType', 'ltv', 'rate', 'salesBranch', 'dpdBucket', 'branchType',
               # ER Testing exports
@@ -429,8 +429,8 @@ def sample_payload(df, meta, ers):
             int(r['Kolektibilitas']), STATUS.get(int(r['Status']), str(r['Status'])),
             round(float(r['Balance_Equivalent_IDR']) / 1e6, 1), round(float(r['Original_Balance_Equivalent_IDR']) / 1e6, 1),
             r['Open_Date'].strftime('%Y-%m-%d'), int(r['Days_Past_Due']), pos('parking', r['Parking Branch RCS']),
-            pos('developer', r['Developer/Property Agent Name']), pos('devCategory', r['Developer Category']),
-            pos('referal', r['Referal']), int(r['_mask']),
+            pos('agent', r['Property Agent Name']), pos('developer', r['Developer Name']),
+            pos('devCategory', r['Developer Category']), pos('referal', r['Referal']), int(r['_mask']),
             str(r['CBP Flag']) if pd.notna(r['CBP Flag']) else '',          # '' = empty in the source
             int(r['NPL FLAG']), pos('primSec', r['Primary_Secondary']), pos('propType', r['Property Type']),
             round(float(r['LTV']), 4) if pd.notna(r['LTV']) else None,
