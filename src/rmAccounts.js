@@ -27,6 +27,7 @@ export const ACCOUNTS = SAMPLE_ROWS.map((r) => {
     openDate: r[F.openDate],
     dpd: r[F.dpd],
     parking: pick(L.parking, r[F.parking]),
+    agent: pick(L.agent, r[F.agent]),             // Property Agent Name
     developer: pick(L.developer, r[F.developer]),
     devCategory: pick(L.devCategory, r[F.devCategory]),
     referal: pick(L.referal, r[F.referal]),

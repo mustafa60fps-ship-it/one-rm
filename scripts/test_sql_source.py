@@ -50,6 +50,9 @@ def onerm_rows():
             'Primary_Secondary': '01 - Primary', 'Property Type': 'Ruko', 'LTV': Dec('0.7'), 'NPL FLAG': npl,
             'Interest Rate': Dec('10.5'), 'Updated DPD': 'Current', 'Pricing Analytics': 'PASS', **er,
         })
+        if n == 4:   # the one account brought in by a property agent
+            row.update({'Referal': '99 - Property Agent or Realtor', 'Property Agent Name': 'Agent Test',
+                        'Developer Name': None, 'Developer Category': None})
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -93,6 +96,8 @@ class SqlSource(unittest.TestCase):
         self.assertEqual(p['regions']['source'], 'TestDB.dbo.vw_OneRM')
         self.assertEqual(p['er']['ER_POTENTIAL']['Medan - Test']['ER-03'], 1)
         self.assertEqual(p['accounts']['SAMPLE_META']['lists']['name'][0], 'Test 1')   # char padding removed
+        lists = p['accounts']['SAMPLE_META']['lists']   # agent and developer names stay apart
+        self.assertEqual((lists['agent'], lists['developer']), (['Agent Test'], ['PT Test']))
 
     def test_mortgage(self):
         p = from_sql(K.build_payload, mortgage_rows())

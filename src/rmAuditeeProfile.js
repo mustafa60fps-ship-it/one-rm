@@ -516,11 +516,11 @@ export function AuditeeProfile({ region }) {
       value: g.os,
       tip: `${g.key} | ${g.first.salesBranch}: Rp ${mio(g.os)} Mio`,
     }));
-  const partnerRows = (code) => groupBy(salesBase.filter((a) => a.referal.startsWith(code) && a.developer), 'developer')
+  const partnerRows = (code, field) => groupBy(salesBase.filter((a) => a.referal.startsWith(code) && a[field]), field)
     .sort((x, y) => y.os - x.os)
     .map((g) => ({ key: g.key, label: g.key, sub: `${num(g.accounts)} acct`, value: g.os }));
-  const agents = partnerRows('99 ');
-  const developers = partnerRows('7 ');
+  const agents = partnerRows('99 ', 'agent');
+  const developers = partnerRows('7 ', 'developer');
   const PARTNER_MAX = 15;
 
   /* Booking Trend (As of) */
@@ -744,14 +744,14 @@ export function AuditeeProfile({ region }) {
         <Card
           title="Property Agent Performance (Outstanding)"
           sub={`Referal 99 - Property Agent or Realtor, in Mio${agents.length > PARTNER_MAX ? ` • top ${PARTNER_MAX} of ${agents.length}` : ''}`}
-          footnote="Name from Developer/Property Agent Name."
+          footnote="Name from Property Agent Name."
         >
           <HBars rows={agents.slice(0, PARTNER_MAX)} labelWidth={160} />
         </Card>
         <Card
           title="Developer Performance (Outstanding)"
           sub={`Referal 7 - DEVELOPER, in Mio${developers.length > PARTNER_MAX ? ` • top ${PARTNER_MAX} of ${developers.length}` : ''}`}
-          footnote="Name from Developer/Property Agent Name."
+          footnote="Name from Developer Name."
         >
           <HBars rows={developers.slice(0, PARTNER_MAX)} labelWidth={160} />
         </Card>
